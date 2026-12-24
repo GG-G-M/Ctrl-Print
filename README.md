@@ -4,7 +4,40 @@
 
 Drop a PDF or image on the counter PC. Ctrl+Print counts the pages, reads the paper size, classifies every page as **B&W**, **small colour**, or **full colour**, and prices the job from the shop's own rates — offline, no cloud, no login.
 
-> Status: **Phase 0 complete — UI direction locked: 04 · Paper Minimal** (warm light, serif headings, one blue accent, the B&W / Colour customer choice panel). Its Dashboard, New job and Printing screens are in [`design/shots/`](design/shots). Phase 1 (MVP calculator) is next. See [`CHANGELOG.md`](CHANGELOG.md) for versions.
+> Status: **Phase 1 complete — `v1.0.0` MVP calculator.** The Paper Minimal app runs offline on .NET 8 + SQLite with a WebView2 desktop shell: drop a PDF or image, see pages / paper / colour tiers, answer the small-colour ask, and save a printable job ticket. See [`CHANGELOG.md`](CHANGELOG.md) for versions.
+
+---
+
+## Run it
+
+```powershell
+# Build and test
+dotnet build CtrlPrint.sln
+dotnet test CtrlPrint.sln
+
+# Desktop window (starts the local app itself)
+src\CtrlPrint.Shell\bin\Debug\net8.0-windows\CtrlPrint.Shell.exe
+
+# Or just the web app in a browser
+dotnet run --project src\CtrlPrint.App     # http://127.0.0.1:5188
+```
+
+- **Data:** `%LOCALAPPDATA%\CtrlPrint\ctrlprint.db` and `uploads\` (set `CTRLPRINT_DATA` to use another folder).
+- **Try it:** drop `samples/Reyes_Thesis_Ch1-3.pdf` on New job. It detects 24 A4 pages (18 B&W, 3 small colour, 3 full colour) and quotes **₱112** as B&W vs **₱127** as colour with binding selected.
+- **Desktop shell:** starts `CtrlPrint.App` in the background on `127.0.0.1:5188` (or a free port), opens it in WebView2, and stops it when the window closes. Log: `%LOCALAPPDATA%\CtrlPrint\shell-app.log`.
+
+## Project layout
+
+```
+src/CtrlPrint.Core        pricing engine, colour classifier, models
+src/CtrlPrint.Analysis    PDF/image intake (PdfPig + PDFtoImage/PDFium + SkiaSharp)
+src/CtrlPrint.Storage     SQLite store (settings, rate cards, jobs, snapshots)
+src/CtrlPrint.App         Blazor Server UI — Paper Minimal (Today, New job, Ticket, Job board, Rate card, Settings)
+src/CtrlPrint.Shell       WinForms + WebView2 desktop shell
+tests/CtrlPrint.Core.Tests  pricing, classifier, intake and storage tests
+samples/                  acceptance sample PDF + generator script
+design/                   five UI directions, screenshots, shoot.mjs
+```
 
 ---
 
@@ -86,15 +119,16 @@ The interface is built around the bookmarked motion and interaction plays — ma
 
 ## Pages
 
-**Phase 1 (MVP):**
+**Phase 1 (MVP) — built in `v0.5.0`–`v1.0.0`:**
 
-1. **Dashboard** — today's sales, jobs, pages, colour mix, queue, printer status, quick drop.
-2. **New job / Calculator** — file cards expanded to page thumbnails with B&W / Small colour / Colour badges, print mode, copies, duplex, paper size, add-ons, the customer ask panel, and the total bar.
-3. **Job ticket** — breakdown, recorded customer choice, status timeline, print button, receipt / QR.
-4. **Rate card** — per paper size and mode, duplex, add-ons, presets, import/export.
-5. **Settings** — shop profile, colour thresholds, currency, receipt printer, auto-delete customer files.
+1. **Dashboard** — today's sales, jobs, pages, colour mix, queue, rate card summary, quick drop link.
+2. **New job / Calculator** — drop or pick a file, page count + paper size instantly, page tiles with B&W / Small colour / Colour badges and per-page override, print mode, copies, duplex, paper size, add-ons, the customer ask panel, and the sticky total bar.
+3. **Job ticket** — breakdown, recorded customer choice, per-page print summary, rate-card snapshot, print button, status advance.
+4. **Job board** — every saved job with status actions (Queued → Printing → Ready → Claimed).
+5. **Rate card** — per paper size B&W / Colour / duplex discount and add-ons; saving becomes a new version.
+6. **Settings** — shop profile, colour threshold preset, ticket footer, auto-delete uploaded files.
 
-**Later:** Job board · Customers / ledger ("listahan") · Inventory · Daily sales & reports · PDF toolbox (merge/split/images→PDF) · Printers (spooler, ink levels, page counters).
+**Later:** Receipt printer (58 mm thermal) · Customers / ledger ("listahan") · Inventory · Daily sales & reports · PDF toolbox (merge/split/images→PDF) · Printers (spooler, ink levels, page counters).
 
 ---
 

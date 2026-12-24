@@ -2,6 +2,22 @@
 
 All notable changes to Ctrl-Print are recorded here. Versions follow SemVer and each phase is a tagged release.
 
+## [v1.0.0] — 2026-12-25 — Phase 1 · MVP acceptance
+
+### Added
+- `CtrlPrint.Shell`: WinForms + WebView2 desktop window. Starts the local app on `127.0.0.1` (port 5188, or a free port if busy), waits for it to answer, shows the UI, and stops the child process when the window closes. Finds the built app in the repo (dev) or in an `app/` folder beside the shell (published).
+- Phase 1 acceptance: the sample thesis PDF is priced end-to-end offline (₱112 B&W / ₱127 colour, saves ₱15), saved as job #1042, the ticket records the B&W choice, and Today updates.
+- 31 tests passing.
+
+## [v0.5.0] — 2026-12-25 — Phase 1 · Paper Minimal app
+
+### Added
+- `CtrlPrint.App` (Blazor Server, net8.0) implementing **04 · Paper Minimal**: masthead nav, Today dashboard with live sales / colour mix / queue, New job calculator, Job ticket, Job board, Rate card editor and Settings.
+- New job flow: drop or pick a PDF/image, page count + paper size appear immediately (`DocumentIntake.Probe`), pages stream in as colour tiers as they are analysed, per-page override, copies, duplex, paper, print mode, add-ons, and the small-colour ask panel with both quotes and savings. Binding is ticked by default, so the sample lands on ₱112 vs ₱127.
+- Customer choice is recorded on save (B&W enforces grayscale output); ticket prints via the browser print dialog.
+- Rate card saves as a new version while old jobs keep their snapshot; settings cover shop profile, colour preset, ticket footer and auto-delete of uploaded files.
+- Data stored in `%LOCALAPPDATA%\CtrlPrint` (`CTRLPRINT_DATA` overrides): `ctrlprint.db` and `uploads/`.
+
 ## [v0.4.0] — 2026-12-25 — Phase 1 · intake and storage
 
 ### Added
