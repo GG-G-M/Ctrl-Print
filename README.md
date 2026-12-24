@@ -4,7 +4,7 @@
 
 Drop a PDF or image on the counter PC. Ctrl+Print counts the pages, reads the paper size, classifies every page as **B&W**, **small colour**, or **full colour**, and prices the job from the shop's own rates — offline, no cloud, no login.
 
-> Status: **Phase 0 — scaffold + UI direction selection.** The app shell has not been built yet. Five UI directions are ready to pick from in [`design/shots/`](design/shots).
+> Status: **Phase 0 complete — UI direction locked: 04 · Paper Minimal** (warm light, serif headings, one blue accent, the B&W / Colour customer choice panel). Its Dashboard, New job and Printing screens are in [`design/shots/`](design/shots). Phase 1 (MVP calculator) is next. See [`CHANGELOG.md`](CHANGELOG.md) for versions.
 
 ---
 
@@ -43,19 +43,17 @@ Sample rate card used throughout the mockups (A4 · Short): **B&W ₱3.00 / side
 
 ---
 
-## UI directions (pick one)
+## UI direction — 04 · Paper Minimal (chosen)
 
-Each direction is a complete style — not a recolour — and each has a **Dashboard** and a **New job (calculator)** screen, built as hand-written HTML at 1440×900 and screenshotted with headless Chrome (crisp real text and real ₱ amounts).
+Each direction was a complete style — not a recolour — with a **Dashboard** and a **New job (calculator)** screen, built as hand-written HTML at 1440×900 and screenshotted with headless Chrome (crisp real text and real ₱ amounts). **Paper Minimal** was selected on 2026-12-25 and also has the third screen — **Printing / Processing** (job progress, recorded B&W choice, ticket preview, printer status, queue).
 
 | # | Direction | Feel | Screens |
 |---|---|---|---|
-| 01 | **Counter POS** | dense light UI, icon rail, compact rows, bottom total bar — fast walk-ins | [Dashboard](design/shots/01-counter-pos-dashboard.png) · [New job](design/shots/01-counter-pos-new-job.png) |
-| 02 | **Ocean Studio** | airy cards, 16px radius, ocean-gradient hero, KPIs — modern SaaS | [Dashboard](design/shots/02-ocean-studio-dashboard.png) · [New job](design/shots/02-ocean-studio-new-job.png) |
-| 03 | **Night Counter** | dark slate `#0b1322`, cyan/amber accents, mono figures — evening shifts | [Dashboard](design/shots/03-night-counter-dashboard.png) · [New job](design/shots/03-night-counter-new-job.png) |
-| 04 | **Paper Minimal** | warm near-monochrome, serif headings, 1px rules, one blue accent | [Dashboard](design/shots/04-paper-minimal-dashboard.png) · [New job](design/shots/04-paper-minimal-new-job.png) |
-| 05 | **Ink Playful** | rounded 20px, thick ink borders, colour-coded badges, motion-forward | [Dashboard](design/shots/05-ink-playful-dashboard.png) · [New job](design/shots/05-ink-playful-new-job.png) |
-
-A third screen — **Printing / Processing** (queue progress, printer status, ticket preview) — is generated for the shortlisted directions once one is chosen, then the full 3-screen set for the winner.
+| 01 | Counter POS | dense light UI, icon rail, compact rows, bottom total bar — fast walk-ins | [Dashboard](design/shots/01-counter-pos-dashboard.png) · [New job](design/shots/01-counter-pos-new-job.png) |
+| 02 | Ocean Studio | airy cards, 16px radius, ocean-gradient hero, KPIs — modern SaaS | [Dashboard](design/shots/02-ocean-studio-dashboard.png) · [New job](design/shots/02-ocean-studio-new-job.png) |
+| 03 | Night Counter | dark slate `#0b1322`, cyan/amber accents, mono figures — evening shifts | [Dashboard](design/shots/03-night-counter-dashboard.png) · [New job](design/shots/03-night-counter-new-job.png) |
+| **04** | **Paper Minimal — chosen** | warm near-monochrome, serif headings, 1px rules, one blue accent | [Dashboard](design/shots/04-paper-minimal-dashboard.png) · [New job](design/shots/04-paper-minimal-new-job.png) · [Printing](design/shots/04-paper-minimal-printing.png) |
+| 05 | Ink Playful | rounded 20px, thick ink borders, colour-coded badges, motion-forward | [Dashboard](design/shots/05-ink-playful-dashboard.png) · [New job](design/shots/05-ink-playful-new-job.png) |
 
 ### Rebuild the mockups
 
@@ -66,7 +64,7 @@ node shoot.mjs            # all five directions
 node shoot.mjs 02         # just Ocean Studio
 ```
 
-The mockups live in `design/mockups/*.html`; output goes to `design/shots/*.png` (1800×1125 at 1.25×). `shoot.mjs` looks for Chrome or Edge.
+The mockups live in `design/mockups/*.html`; output goes to `design/shots/*.png` (1800×1125 at 1.25×). `shoot.mjs` looks for Chrome or Edge. The chosen direction `04-paper-minimal` has a third screen (`#screen-printing`) in the same HTML file.
 
 ---
 
@@ -100,15 +98,17 @@ The interface is built around the bookmarked motion and interaction plays — ma
 
 ---
 
-## Roadmap
+## Roadmap & versioning
 
-| Phase | Deliverable | Gate |
-|---|---|---|
-| **0 — Scaffold + design pick** | repo, vault notes, 5 UI directions as screenshots | pick a direction |
-| **1 — MVP calculator** | PDF/image intake, page/size/colour detection, print-as mode, copies/duplex, rate card, live total, job ticket, SQLite | a real job priced end-to-end offline |
-| **2 — Shop floor** | job board, receipts, daily sales, PDF toolbox, customer ledger, inventory | a day's jobs run through the board |
-| **3 — Auto-billing** | Windows spooler watcher, DEVMODE (colour/duplex/size/copies), `PrintTicket` grayscale enforcement, printer status | a printed job prices itself |
-| **4 — Fleet & extras** | SNMP ink/page counters, quotations, multi-branch sync | optional |
+Versions follow [SemVer](https://semver.org): every phase is a tagged release (`v0.x.0` while building, `v1.0.0` at Phase 1 MVP acceptance). Each release adds its entry to [`CHANGELOG.md`](CHANGELOG.md).
+
+| Phase | Version | Deliverable | Gate |
+|---|---|---|---|
+| **0 — Scaffold + design pick** | `v0.1.0` → `v0.2.0` | repo, vault notes, 5 UI directions + 10 screenshots; pick Paper Minimal + its Printing screen | direction chosen ✅ |
+| **1 — MVP calculator** | `v0.3.0` → `v1.0.0` | PDF/image intake, page/size/colour detection, print-as mode, copies/duplex, rate card, live total, job ticket, SQLite | a real job priced end-to-end offline |
+| **2 — Shop floor** | `v1.1.0`+ | job board, receipts, daily sales, PDF toolbox, customer ledger, inventory | a day's jobs run through the board |
+| **3 — Auto-billing** | `v2.0.0`+ | Windows spooler watcher, DEVMODE (colour/duplex/size/copies), `PrintTicket` grayscale enforcement, printer status | a printed job prices itself |
+| **4 — Fleet & extras** | later | SNMP ink/page counters, quotations, multi-branch sync | optional |
 
 ## Planned stack
 

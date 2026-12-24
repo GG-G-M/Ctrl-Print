@@ -190,6 +190,50 @@
   .totalbar .t2{font-size:11.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .totalbar .amt{font-family:var(--serif);font-size:40px;letter-spacing:-.02em}
   .totalbar .go{height:46px;padding:0 24px;font-size:14px}
+
+  /* ---------- PRINTING ---------- */
+  .pwrap{padding:24px 48px 0;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0}
+  .pgrid{display:grid;grid-template-columns:1.42fr 1fr;gap:46px;flex:1;min-height:0}
+  .pcol{display:flex;flex-direction:column;min-height:0}
+  .nowh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+  .nowh .kicker{color:var(--ink)}
+  .nowh .pct{font-size:12px;font-weight:600;color:var(--blue)}
+  .nowname{font-family:var(--serif);font-size:30px;letter-spacing:-.02em;line-height:1.1}
+  .nowmeta{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .nowmeta b{color:var(--amber);font-weight:600}
+  .bigbar{height:5px;background:#e7e0d5;border-radius:99px;overflow:hidden;margin-top:18px}
+  .bigbar i{display:block;height:100%;background:var(--blue)}
+  .barmeta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:7px}
+  .barmeta b{color:var(--ink);font-weight:600}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);margin-top:22px;border-top:1px solid var(--line)}
+  .step{padding:13px 16px 0 0;position:relative}
+  .step::before{content:"";position:absolute;top:-5px;left:0;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line2);box-sizing:border-box}
+  .step.done::before{background:var(--blue);border-color:var(--blue)}
+  .step.act::before{background:var(--bg);border-color:var(--blue);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
+  .step .n{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--muted)}
+  .step .t{font-family:var(--serif);font-size:15px;margin-top:3px;color:var(--muted)}
+  .step.done .t{color:var(--ink)} .step.act .t{color:var(--blue)} .step.wait .t{color:var(--soft)}
+  .step .s{font-size:11px;color:var(--muted);margin-top:2px}
+  .choice{margin-top:20px;border:1px solid var(--blue);border-radius:6px;background:var(--panel);padding:12px 16px;display:flex;align-items:flex-start;gap:12px}
+  .choice svg.ic{color:var(--blue);margin-top:2px}
+  .choice b{font-size:13px;display:block;font-weight:600}
+  .choice span{font-size:11.5px;color:var(--muted);display:block;margin-top:2px}
+  .queuesec{margin-top:20px}
+  .tline{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;padding:7px 0;border-top:1px dotted var(--line)}
+  .tline:first-of-type{border-top:0}
+  .tline .n{color:var(--muted)}
+  .tline .v{font-family:var(--serif);font-size:15px}
+  .ttotal{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ink);margin-top:4px;padding-top:9px}
+  .ttotal .l{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .ttotal .v{font-family:var(--serif);font-size:28px;letter-spacing:-.01em}
+  .rnote{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+  .rnote b{color:var(--ink);font-weight:600}
+  .paid{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--green)}
+  .inkline{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .inkline .tr{flex:1;height:4px;background:#e7e0d5;border-radius:99px;overflow:hidden}
+  .inkline .tr i{display:block;height:100%;width:72%;background:var(--ink)}
+  .inkline .pc{font-family:var(--serif);font-size:15px}
+  .pbtns{display:flex;align-items:center;gap:12px}
 </style>
 </head>
 <body>
@@ -434,6 +478,126 @@
       </div>
       <div class="amt num">₱112</div>
       <button class="btn go">Save &amp; queue job <svg class="ic"><use href="#i-right"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ SCREEN 3 · PRINTING ============================ -->
+<section class="screen" id="screen-printing">
+  <header class="mast">
+    <div class="brand">
+      <div class="mark"><svg class="ic"><use href="#i-print"/></svg></div>
+      <div class="bname">Ctrl+Print</div>
+    </div>
+    <nav class="mnav">
+      <a class="mlink">Today</a>
+      <a class="mlink">New job</a>
+      <a class="mlink active">Job board <span class="c">3</span></a>
+      <a class="mlink">Rate card</a>
+      <a class="mlink">Settings</a>
+    </nav>
+    <div class="sp"></div>
+    <div class="mmeta">Reyes Print &amp; Copy · Davao City</div>
+    <div class="mmeta">Fri, 25 Dec 2026</div>
+    <div class="mwho"><b>Ana</b> · Counter 1</div>
+  </header>
+
+  <div class="pwrap">
+    <div class="jhead">
+      <h1>Printing.</h1>
+      <p>Job #1042 · started 7:38 PM · Reyes, J.</p>
+      <div class="acts">
+        <a class="tlink">← Back to job board</a>
+      </div>
+    </div>
+
+    <div class="pgrid">
+      <div class="pcol">
+        <div class="nowh">
+          <div class="kicker">Now printing</div>
+          <span class="pct">38% · sheet 7 of 12</span>
+        </div>
+        <div class="nowname">Reyes, J. — Thesis Ch 1–3</div>
+        <div class="nowmeta">24 pages · A4 (Short) · Duplex · 1 copy · 12 sheets · <b>3 small-colour pages printed B&amp;W</b></div>
+        <div class="bigbar"><i style="width:38%"></i></div>
+        <div class="barmeta"><span><b>Page 9 of 24</b> · sheet 7 of 12</span><span>Started 7:38 PM · <b>~4 min left</b></span></div>
+
+        <div class="steps">
+          <div class="step done"><div class="n">01</div><div class="t">Priced</div><div class="s">24 pp · A4 · duplex</div></div>
+          <div class="step done"><div class="n">02</div><div class="t">Paid</div><div class="s">₱112 · cash</div></div>
+          <div class="step act"><div class="n">03</div><div class="t">Printing</div><div class="s">38% · page 9 / 24</div></div>
+          <div class="step wait"><div class="n">04</div><div class="t">Ready for pickup</div><div class="s">text or call customer</div></div>
+        </div>
+
+        <div class="choice">
+          <svg class="ic"><use href="#i-check"/></svg>
+          <div>
+            <b>Customer chose B&amp;W for the 3 small-colour pages — saved ₱15</b>
+            <span>Pages 5, 9 and 17 print grayscale. The ticket records the choice, so the output and the price always agree.</span>
+          </div>
+        </div>
+
+        <div class="queuesec">
+          <div class="shead"><div class="kicker" style="color:var(--ink)">In the queue</div><a>Job board →</a></div>
+          <div class="rule" style="background:var(--ink)"></div>
+          <div class="qrow">
+            <div class="qno">#1042</div>
+            <div class="qmain"><div class="qname">Reyes, J. — Thesis Ch 1–3</div><div class="qmeta">24 pp · A4 · Duplex · small colour printed B&amp;W</div></div>
+            <div class="qprog"><div class="thin"><i style="width:38%"></i></div><div class="ps"><span>Printing 38%</span><span>page 9 / 24</span></div></div>
+            <div class="qprice num">₱112</div>
+          </div>
+          <div class="qrow">
+            <div class="qno">#1043</div>
+            <div class="qmain"><div class="qname">Bautista, R. — Food Menu × 4</div><div class="qmeta">6 pp × 4 copies · A4 · Full colour · Duplex</div></div>
+            <div class="qstat next" style="text-align:right;margin-left:auto">Next up</div>
+            <div class="qprice num">₱192</div>
+          </div>
+          <div class="qrow">
+            <div class="qno">#1044</div>
+            <div class="qmain"><div class="qname">Lim, K. — SOC Report</div><div class="qmeta">60 pp · Legal (Long) · B&amp;W</div></div>
+            <div class="qstat wait" style="text-align:right;margin-left:auto">Waiting</div>
+            <div class="qprice num">₱240</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcol">
+        <div class="rail">
+          <div class="rsec">
+            <div class="kicker">Job ticket <span>#1042 · receipt preview</span></div>
+            <div class="tline"><span class="n">21 B&amp;W sides × ₱3.00</span><span class="v num">₱63.00</span></div>
+            <div class="tline"><span class="n">3 colour sides × ₱8.00</span><span class="v num">₱24.00</span></div>
+            <div class="tline"><span class="n">Binding</span><span class="v num">₱25.00</span></div>
+            <div class="ttotal"><span class="l">Total</span><span class="v num">₱112.00</span></div>
+            <div class="rnote"><span class="paid">Paid · cash</span> &nbsp;·&nbsp; customer <b>Reyes, J.</b></div>
+            <div class="rnote">Recorded choice: <b>small-colour pages printed B&amp;W</b> (saved ₱15). Rate card: A4 · B&amp;W ₱3 · Colour ₱8.</div>
+          </div>
+
+          <div class="rsec">
+            <div class="kicker">Printer</div>
+            <div class="prline"><b>Epson L3250</b><span class="ok">Printing</span></div>
+            <div class="prsub">A4 ink-tank · USB · Counter 1 · grayscale set for small-colour pages</div>
+            <div class="inkline"><span class="tr"><i></i></span><span class="pc num">72%</span></div>
+            <div class="prsub">Ink 72% · about 1,840 pages left · 2 jobs after this</div>
+          </div>
+
+          <div class="rsec" style="border-bottom:0">
+            <div class="kicker">When it finishes <span>automatic</span></div>
+            <div class="rnote" style="margin-top:0">The job moves to <b>Ready for pickup</b> on the board and the ticket becomes printable. Text the customer from the job board.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="totalbar">
+      <div class="tl">
+        <div class="t1">Printing job #1042 — Reyes, J. · 24 pages · A4 · duplex · 1 copy</div>
+        <div class="t2">12 sheets · small-colour pages (p5, p9, p17) printed B&amp;W · paid ₱112.00 cash</div>
+      </div>
+      <div class="pbtns">
+        <button class="btn out">Pause</button>
+        <button class="btn go">Mark ready for pickup <svg class="ic"><use href="#i-right"/></svg></button>
+      </div>
     </div>
   </div>
 </section>

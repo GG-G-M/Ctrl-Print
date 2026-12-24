@@ -36,6 +36,11 @@ const SCREENS = [
   ["new-job", "new-job"],
 ];
 
+// The chosen direction (04 Paper Minimal) also has a Printing / Processing screen.
+const WINNER_SCREENS = {
+  "04-paper-minimal": [["printing", "printing"]],
+};
+
 const only = process.argv[2]; // optional direction prefix filter
 const browser = await puppeteer.launch({
   executablePath: CHROME || undefined,
@@ -50,7 +55,7 @@ for (const [file, slug] of DIRECTIONS) {
   const url = pathToFileURL(path.join(here, `${file}.html`)).href;
   await page.goto(url, { waitUntil: "networkidle0", timeout: 60000 });
   await page.evaluate(() => document.fonts && document.fonts.ready);
-  for (const [id, name] of SCREENS) {
+  for (const [id, name] of [...SCREENS, ...(WINNER_SCREENS[slug] || [])]) {
     const el = await page.$(`#screen-${id}`);
     if (!el) {
       console.error(`missing #screen-${id} in ${file}.html`);
