@@ -1,0 +1,202 @@
+@page "/"
+@using System.Globalization
+
+<PageTitle>Today · Ctrl+Print</PageTitle>
+
+<div class="wrap">
+    <div class="head">
+        <h1>Today at the shop.</h1>
+        <p>@DateTimeOffset.Now.ToString("dddd, d MMMM", CultureInfo.InvariantCulture) · @summary.JobCount @(summary.JobCount == 1 ? "job" : "jobs") priced · @summary.ReadyCount waiting for pickup</p>
+        <div class="acts">
+            <a class="tlink" href="/jobs">Open job board →</a>
+            <a class="btn" href="/new-job">New job <svg class="ic"><use href="#i-right" /></svg></a>
+        </div>
+    </div>
+
+    <div class="figs">
+        <div class="fig">
+            <div class="l">Today's sales</div>
+            <div class="v num">@Peso(summary.Sales, true)</div>
+            <div class="s">@summary.JobCount @(summary.JobCount == 1 ? "job" : "jobs") saved today</div>
+        </div>
+        <div class="fig">
+            <div class="l">Jobs today</div>
+            <div class="v num">@summary.JobCount</div>
+            <div class="s">@QueueCount in the queue now</div>
+        </div>
+        <div class="fig">
+            <div class="l">Pages priced</div>
+            <div class="v num">@summary.Pages</div>
+            <div class="s">@summary.FullColourPages sides in full colour</div>
+        </div>
+        <div class="fig">
+            <div class="l">Ready for pickup</div>
+            <div class="v num">@summary.ReadyCount <small>jobs</small></div>
+            <div class="s">@(summary.ReadyCount == 0 ? "nothing waiting" : "check the job board")</div>
+        </div>
+    </div>
+
+    <div class="dgrid">
+        <div class="dcol">
+            <div class="shead"><div class="kicker">Start a job</div><a href="/new-job">Browse files</a></div>
+            <a class="dropbox" href="/new-job">
+                <div class="dic"><svg class="ic"><use href="#i-upload" /></svg></div>
+                <div>
+                    <h3>Drop a PDF or image here.</h3>
+                    <p>Pages, paper size and colour are detected, then priced from your rate card.</p>
+                </div>
+                <span class="btn go">New job</span>
+            </a>
+
+            <div class="shead" style="margin-top:22px"><div class="kicker">In the queue</div><a href="/jobs">Job board →</a></div>
+            <div class="rule" style="background:var(--ink)"></div>
+            @if (summary.Queue.Count == 0)
+            {
+                <div class="empty">No jobs in the queue yet. <a class="tlink" href="/new-job">Price the first job →</a></div>
+            }
+            else
+            {
+                @foreach (var job in summary.Queue)
+                {
+                    <div class="qrow">
+                        <a class="qno" href="@($"/ticket/{job.Id}")">#@job.JobNo</a>
+                        <div class="qmain">
+                            <a class="qname" href="@($"/ticket/{job.Id}")">@DisplayName(job)</a>
+                            <div class="qmeta">@job.FileName · @job.PageCount pp · @job.Paper.Short() · @ModeText(job)</div>
+                        </div>
+                        <div class="qstat @(job.Status == JobStatus.Printing ? "print" : "wait")" style="text-align:right;margin-left:auto">@job.Status</div>
+                        <div class="qprice num">@Peso(job.Total, true)</div>
+                    </div>
+                }
+            }
+
+            <div class="shead" style="margin-top:20px"><div class="kicker">Recent jobs</div><a href="/jobs">All jobs →</a></div>
+            @if (summary.Recent.Count == 0)
+            {
+                <div class="empty">Saved jobs will appear here.</div>
+            }
+            else
+            {
+                <table>
+                    <thead><tr><th style="width:58px">Job</th><th>Customer / file</th><th>Paper</th><th>Mode</th><th class="r">Total</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var job in summary.Recent)
+                        {
+                            <tr>
+                                <td><a class="jt" href="@($"/ticket/{job.Id}")">#@job.JobNo</a></td>
+                                <td class="b">@DisplayName(job) <span style="color:var(--muted);font-weight:400">· @job.FileName</span></td>
+                                <td class="mut">@job.PageCount pp · @job.Paper.Short()@(job.Copies > 1 ? $" × {job.Copies}" : "")@(job.Duplex ? " · Duplex" : "")</td>
+                                <td>@ModeText(job)</td>
+                                <td class="r num">@Peso(job.Total, true)</td>
+                                <td><span class="st @StatusClass(job.Status)">@StatusText(job.Status)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        <div class="dcol">
+            <div class="rail">
+                <div class="rsec">
+                    <div class="kicker">Today's colour mix <span>@MixTotal pages</span></div>
+                    <div class="mixrow">
+                        <span class="nm">B&amp;W</span>
+                        <span class="tr"><i style="width:@BarWidth(summary.BwPages)%;background:#57534e"></i></span>
+                        <span class="ct num">@summary.BwPages</span>
+                        <span class="pc">@Percent(summary.BwPages)</span>
+                    </div>
+                    <div class="mixrow">
+                        <span class="nm">Small colour</span>
+                        <span class="tr"><i style="width:@BarWidth(summary.SmallColourPages)%;background:#d97706"></i></span>
+                        <span class="ct num">@summary.SmallColourPages</span>
+                        <span class="pc">@Percent(summary.SmallColourPages)</span>
+                    </div>
+                    <div class="mixrow">
+                        <span class="nm">Full colour</span>
+                        <span class="tr"><i style="width:@BarWidth(summary.FullColourPages)%;background:var(--blue)"></i></span>
+                        <span class="ct num">@summary.FullColourPages</span>
+                        <span class="pc">@Percent(summary.FullColourPages)</span>
+                    </div>
+                </div>
+
+                <div class="rsec">
+                    <div class="kicker">Printer</div>
+                    <div class="prline"><b>Epson L3250</b><span class="ok" style="color:var(--muted)">Not connected</span></div>
+                    <div class="prsub">A4 ink-tank · USB · Counter 1</div>
+                    <div class="prsub">Ink level and spooler monitoring arrive in Phase 3. Jobs print from the ticket for now.</div>
+                </div>
+
+                <div class="rsec rfoot" style="border-bottom:0">
+                    <div class="kicker">Rate card <span>v@(rateCard.Version) · per side</span></div>
+                    @foreach (var row in rateCard.Rows)
+                    {
+                        <div class="rate"><b>@row.Paper.Short()</b><span class="num">B&amp;W @Peso(row.BwPerSide) · Colour @Peso(row.ColourPerSide)</span></div>
+                    }
+                    <div class="rate"><b>Add-ons</b><span>@AddOnSummary()</span></div>
+                    <div style="margin-top:10px"><a class="tlink" style="border-bottom-color:var(--blue);padding-bottom:2px" href="/rate-card">Edit rate card →</a></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] private CtrlPrintStore Store { get; set; } = default!;
+
+    private TodaySummary summary = new(0, 0, 0, 0, 0, 0, 0, Array.Empty<JobRecord>(), Array.Empty<JobRecord>());
+    private RateCard rateCard = RateCard.Sample();
+
+    protected override void OnInitialized()
+    {
+        summary = Store.GetToday();
+        rateCard = Store.GetRateCard();
+    }
+
+    private int QueueCount => summary.Queue.Count;
+    private int MixTotal => summary.BwPages + summary.SmallColourPages + summary.FullColourPages;
+
+    private static string Peso(decimal value, bool whole = false) =>
+        "₱" + (whole ? value.ToString("N0", CultureInfo.InvariantCulture) : value.ToString("N2", CultureInfo.InvariantCulture));
+
+    private static string DisplayName(JobRecord job) =>
+        string.IsNullOrWhiteSpace(job.CustomerName) ? "Walk-in" : job.CustomerName;
+
+    private static string ModeText(JobRecord job)
+    {
+        if (job.PrintMode == PrintMode.Bw) return "B&W";
+        if (job.PrintMode == PrintMode.Colour) return "Full colour";
+        if (!job.HasSmallColour) return job.ColourSides > 0 ? "Full colour" : "B&W";
+        return job.Choice == CustomerChoice.Colour ? "Small colour → Colour" : "Small colour → B&W";
+    }
+
+    private static string StatusText(JobStatus status) => status switch
+    {
+        JobStatus.Queued => "Queued",
+        JobStatus.Printing => "Printing",
+        JobStatus.Ready => "Ready",
+        JobStatus.Claimed => "Claimed",
+        JobStatus.Void => "Void",
+        _ => "Draft"
+    };
+
+    private static string StatusClass(JobStatus status) => status switch
+    {
+        JobStatus.Queued or JobStatus.Printing => "blue",
+        JobStatus.Ready => "green",
+        _ => "mut"
+    };
+
+    private string Percent(int value) => MixTotal == 0 ? "0%" : $"{Math.Round(value * 100.0 / MixTotal):0}%";
+
+    private string BarWidth(int value)
+    {
+        var max = Math.Max(1, Math.Max(summary.BwPages, Math.Max(summary.SmallColourPages, summary.FullColourPages)));
+        return Math.Round(value * 100.0 / max, 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private string AddOnSummary() => string.Join(" · ", rateCard.AddOns.Where(a => a.Active).Select(a =>
+        a.Kind == AddOnKind.Percent
+            ? $"{a.Name} +{a.Amount:0.#}%"
+            : $"{a.Name} {Peso(a.Amount, true)}"));
+}

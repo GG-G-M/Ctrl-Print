@@ -1,0 +1,90 @@
+@page "/jobs"
+@using System.Globalization
+@inject CtrlPrintStore Store
+
+<PageTitle>Job board · Ctrl+Print</PageTitle>
+
+<div class="wrap">
+    <div class="head">
+        <h1>Job board.</h1>
+        <p>@jobs.Count @(jobs.Count == 1 ? "job" : "jobs") · @jobs.Count(j => j.Status is JobStatus.Queued or JobStatus.Printing) in the queue · @jobs.Count(j => j.Status == JobStatus.Ready) ready for pickup</p>
+        <div class="acts">
+            <a class="tlink" href="/">← Today</a>
+            <a class="btn" href="/new-job">New job <svg class="ic"><use href="#i-right" /></svg></a>
+        </div>
+    </div>
+
+    <div class="panel" style="padding-top:16px">
+        @if (jobs.Count == 0)
+        {
+            <div class="empty">No jobs saved yet. <a class="tlink" href="/new-job">Price the first job →</a></div>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr><th style="width:58px">Job</th><th>Customer / file</th><th>Paper</th><th>Mode</th><th class="r">Total</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var job in jobs)
+                    {
+                        <tr>
+                            <td><a class="jt" href="@($"/ticket/{job.Id}")">#@job.JobNo</a></td>
+                            <td class="b">@(string.IsNullOrWhiteSpace(job.CustomerName) ? "Walk-in" : job.CustomerName) <span style="color:var(--muted);font-weight:400">· @job.FileName</span></td>
+                            <td class="mut">@job.PageCount pp · @job.Paper.Short()@(job.Copies > 1 ? $" × {job.Copies}" : "")@(job.Duplex ? " · Duplex" : "")</td>
+                            <td>@ModeText(job)</td>
+                            <td class="r num">@Peso(job.Total)</td>
+                            <td><span class="st @StatusClass(job.Status)">@job.Status</span></td>
+                            <td>
+                                @if (job.Status == JobStatus.Queued)
+                                {
+                                    <button type="button" class="btn out small" @onclick="() => Advance(job, JobStatus.Printing)">Start printing</button>
+                                }
+                                else if (job.Status == JobStatus.Printing)
+                                {
+                                    <button type="button" class="btn out small" @onclick="() => Advance(job, JobStatus.Ready)">Mark ready</button>
+                                }
+                                else if (job.Status == JobStatus.Ready)
+                                {
+                                    <button type="button" class="btn out small" @onclick="() => Advance(job, JobStatus.Claimed)">Mark claimed</button>
+                                }
+                                <a class="tlink" style="margin-left:8px" href="@($"/ticket/{job.Id}")">Ticket</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<JobRecord> jobs = Array.Empty<JobRecord>();
+
+    protected override void OnInitialized() => Load();
+
+    private void Load() => jobs = Store.ListJobs(200);
+
+    private void Advance(JobRecord job, JobStatus next)
+    {
+        Store.UpdateJobStatus(job.Id, next);
+        Load();
+    }
+
+    private static string Peso(decimal value) => "₱" + value.ToString("N2", CultureInfo.InvariantCulture);
+
+    private static string ModeText(JobRecord job)
+    {
+        if (job.PrintMode == PrintMode.Bw) return "B&W";
+        if (job.PrintMode == PrintMode.Colour) return "Full colour";
+        if (!job.HasSmallColour) return job.ColourSides > 0 ? "Full colour" : "B&W";
+        return job.Choice == CustomerChoice.Colour ? "Small colour → Colour" : "Small colour → B&W";
+    }
+
+    private static string StatusClass(JobStatus status) => status switch
+    {
+        JobStatus.Queued or JobStatus.Printing => "blue",
+        JobStatus.Ready => "green",
+        _ => "mut"
+    };
+}

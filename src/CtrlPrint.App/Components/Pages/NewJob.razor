@@ -1,0 +1,676 @@
+@page "/new-job"
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+@inject CtrlPrintStore Store
+@inject AnalysisService Analysis
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>New job · Ctrl+Print</PageTitle>
+
+<div class="jwrap">
+    <div class="jhead">
+        <h1>New job.</h1>
+        <p>Draft · rate card v@(rateCard.Version) · @settings.ThresholdPreset preset</p>
+        <div class="acts">
+            <a class="tlink" style="color:var(--muted);font-weight:500" href="/">Cancel</a>
+            <span style="font-size:12px;color:var(--muted)">Customer:</span>
+            <input class="custinput" type="text" placeholder="Walk-in" @bind="customerName" aria-label="Customer name" />
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="notice err">@error</div>
+    }
+
+    @if (displayName is null && !analysing)
+    {
+        <div class="dropzone" id="dropzone" @ref="dropZone">
+            <div class="dic"><svg class="ic"><use href="#i-upload" /></svg></div>
+            <h3>Drop a PDF or image here.</h3>
+            <p>Pages, paper size and colour are detected from the file, then priced from your rate card. Files stay on this PC.</p>
+            <label class="btn filebtn">
+                <svg class="ic"><use href="#i-plus" /></svg> Choose a file
+                <InputFile OnChange="OnFileSelected" accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp" aria-label="Choose a PDF or image" />
+            </label>
+            <p style="font-size:11.5px">PDF, PNG or JPG · up to 100 MB · or try the sample in <code>samples/</code></p>
+        </div>
+    }
+    else
+    {
+        <div class="jgrid">
+            <div class="jcol">
+                <div class="frow">
+                    <div class="pdftag">@FileTag(displayName ?? "file")</div>
+                    <div style="flex:1;min-width:0">
+                        <div class="fname">@displayName</div>
+                        <div class="fmeta">
+                            @if (analysing)
+                            {
+                                <span class="analysing">@(probe is null ? "Reading file…" : $"Analysing page {Math.Min(pages.Count + 1, probe.PageCount)} of {probe.PageCount}…")</span>
+                            }
+                            else if (probe is not null)
+                            {
+                                <text>@probe.PageCount @(probe.PageCount == 1 ? "page" : "pages") · @PaperLabel(probe.DetectedPaper) · @FormatSize(fileSizeBytes)</text>
+                            }
+                        </div>
+                    </div>
+                    <button type="button" class="btn out" @onclick="ResetDocument">Remove</button>
+                </div>
+
+                @if (analysing)
+                {
+                    <div class="fbadges">
+                        <span class="b">@probe?.PageCount @(probe?.PageCount == 1 ? "page" : "pages") queued</span>
+                        <span class="s">@pages.Count analysed so far</span>
+                        <span class="c">@probe?.DetectedPaper?.Short()</span>
+                    </div>
+                }
+                else if (pages.Count > 0)
+                {
+                    <div class="fbadges">
+                        <span class="b">@BwCount B&amp;W @(BwCount == 1 ? "page" : "pages")</span>
+                        <span class="s">@SmallCount small colour</span>
+                        <span class="c">@FullCount full colour</span>
+                        @if (pages.Any(p => p.Override is not null))
+                        {
+                            <span style="color:var(--blue)">@pages.Count(p => p.Override is not null) overridden</span>
+                        }
+                    </div>
+
+                    <div class="pgh">
+                        <div class="kicker">@(reviewSmallOnly ? "Reviewing small-colour pages" : "Pages · detected automatically")</div>
+                        <button type="button" @onclick="ToggleAllPages">
+                            @(showAllPages && !reviewSmallOnly ? "Show fewer" : $"Show all {pages.Count}")
+                        </button>
+                    </div>
+                    <div class="thumbs">
+                        @foreach (var item in VisiblePages())
+                        {
+                            var page = item.Page;
+                            <div class="tile @(page.EffectiveTier == ColourTier.SmallColour ? "sel" : "")">
+                                @if (page.EffectiveTier == ColourTier.FullColour)
+                                {
+                                    <div class="paper"><div class="ln md"></div><div class="im" style="height:30px"></div><div class="ln"></div><div class="ln md"></div><div class="ln sh"></div></div>
+                                }
+                                else if (page.EffectiveTier == ColourTier.SmallColour)
+                                {
+                                    <div class="paper"><div class="logo"></div><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div></div>
+                                }
+                                else
+                                {
+                                    <div class="paper"><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div></div>
+                                }
+                                <div class="tlab @TierClass(page.EffectiveTier)">
+                                    <b>p@(page.PageNumber)</b>
+                                    <span>@TierLabel(page)</span>
+                                </div>
+                                <select class="ovr @(page.Override is not null ? "changed" : "")" value="@OverrideKey(page)" aria-label="Override tier for page @(page.PageNumber)"
+                                        @onchange="e => SetOverride(item.Index, e.Value?.ToString())">
+                                    <option value="">Auto · @TierShort(page.Tier)</option>
+                                    <option value="bw">B&amp;W</option>
+                                    <option value="small">Small colour</option>
+                                    <option value="full">Full colour</option>
+                                </select>
+                            </div>
+                        }
+                    </div>
+                    <label class="addfile filebtn">
+                        <svg class="ic" style="width:15px;height:15px"><use href="#i-plus" /></svg> Replace with another file — PDF, JPG or PNG
+                        <InputFile OnChange="OnFileSelected" accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp" aria-label="Replace file" />
+                    </label>
+                }
+            </div>
+
+            <div class="jcol">
+                <div class="shead"><div class="kicker" style="color:var(--ink)">Print settings</div><span style="font-size:11.5px;color:var(--muted)">@paper.Short() rate · v@(rateCard.Version)</span></div>
+                <div class="rule" style="background:var(--ink)"></div>
+
+                <div class="setrow">
+                    <div><div class="setlab">Copies</div><div class="sethint">Same file, same settings</div></div>
+                    <div class="stepper">
+                        <button type="button" @onclick="() => copies = Math.Max(1, copies - 1)" aria-label="Fewer copies">−</button>
+                        <span class="num">@copies</span>
+                        <button type="button" @onclick="() => copies = Math.Min(999, copies + 1)" aria-label="More copies">+</button>
+                    </div>
+                </div>
+                <div class="setrow">
+                    <div><div class="setlab">Duplex</div><div class="sethint">@(duplex ? $"Print both sides · {SheetsHint} sheets" : "Print one side only")</div></div>
+                    <button type="button" class="toggle @(duplex ? "" : "off")" aria-pressed="@duplex" aria-label="Duplex" @onclick="() => duplex = !duplex"></button>
+                </div>
+                <div class="setrow">
+                    <div><div class="setlab">Paper size</div><div class="sethint">@(detectedPaper is not null ? "Detected from the PDF" : "Images have no page box — choose paper")</div></div>
+                    <div class="seg">
+                        @foreach (var size in PaperChoices)
+                        {
+                            <button type="button" class="@(paper == size ? "on" : "")" @onclick="() => paper = size">@ShortPaper(size)</button>
+                        }
+                    </div>
+                </div>
+                <div class="setrow">
+                    <div><div class="setlab">Print mode</div><div class="sethint">@ModeHint</div></div>
+                    <div class="seg">
+                        <button type="button" class="@(mode == PrintMode.Auto ? "on" : "")" @onclick="() => mode = PrintMode.Auto">Auto</button>
+                        <button type="button" class="@(mode == PrintMode.Bw ? "on" : "")" @onclick="() => mode = PrintMode.Bw">B&amp;W</button>
+                        <button type="button" class="@(mode == PrintMode.Colour ? "on" : "")" @onclick="() => mode = PrintMode.Colour">Colour</button>
+                    </div>
+                </div>
+                <div class="setrow">
+                    <div><div class="setlab">Add-ons</div><div class="sethint">Rush is a % of the print subtotal</div></div>
+                    <div class="addons">
+                        @foreach (var addOn in rateCard.AddOns.Where(a => a.Active))
+                        {
+                            <button type="button" class="addon @(selectedAddOns.Contains(addOn.Id) ? "on" : "")" aria-pressed="@selectedAddOns.Contains(addOn.Id)"
+                                    @onclick="() => ToggleAddOn(addOn.Id)">
+                                <span class="box"><svg class="ic"><use href="#i-check" /></svg></span>@AddOnLabel(addOn)
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                @if (askVisible && quote is not null)
+                {
+                    var small = SmallPages();
+                    <div class="ask">
+                        <div class="kick">Customer choice · small colour</div>
+                        <h3>@small.Count @(small.Count == 1 ? "page has" : "pages have") a little colour.</h3>
+                        <div class="plist">@SmallPageList(small)</div>
+                        <button type="button" class="opt @(choice == CustomerChoice.Bw ? "on" : "")" @onclick="() => choice = CustomerChoice.Bw">
+                            <span class="radio"></span>
+                            <div class="ot">
+                                <b>Print as B&amp;W @if (quote.Savings > 0) {<span class="save">Save @PesoSmart(quote.Savings)</span>}</b>
+                                <span>@quote.BwChoice!.BwSides B&amp;W sides + @quote.BwChoice.ColourSides full-colour sides</span>
+                            </div>
+                            <div class="op num">@PesoSmart(quote.BwChoice.Total)</div>
+                        </button>
+                        <button type="button" class="opt @(choice == CustomerChoice.Colour ? "on" : "")" @onclick="() => choice = CustomerChoice.Colour">
+                            <span class="radio"></span>
+                            <div class="ot">
+                                <b>Print as Colour</b>
+                                <span>@quote.ColourChoice!.BwSides B&amp;W sides + @quote.ColourChoice.ColourSides colour sides</span>
+                            </div>
+                            <div class="op num">@PesoSmart(quote.ColourChoice.Total)</div>
+                        </button>
+                        <div class="rev">
+                            <span>@BreakdownShort(quote.BwChoice)</span>
+                            <button type="button" @onclick="ToggleReviewSmall">@(reviewSmallOnly ? "Show all pages →" : $"Review the {small.Count} pages →")</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="totalbar">
+            <div class="tl">
+                @if (totalResult is null)
+                {
+                    <div class="t1">@(analysing ? "Analysing the file…" : "Drop a PDF or image to start.")</div>
+                    <div class="t2">Pages, paper size and colour are detected automatically, then priced from your rate card.</div>
+                }
+                else
+                {
+                    <div class="t1">Total for @(string.IsNullOrWhiteSpace(customerName) ? "Walk-in" : customerName.Trim()) — @pages.Count pages, @paper.Short(), @(duplex ? "duplex" : "single-sided"), @copies @(copies == 1 ? "copy" : "copies")</div>
+                    <div class="t2">@BreakdownShort(totalResult)@ChoiceNote(totalResult)</div>
+                }
+            </div>
+            <div class="amt num">@(totalResult is null ? "₱0" : PesoSmart(totalResult.Total))</div>
+            <button type="button" class="btn go" disabled="@(totalResult is null || analysing || _saving)" @onclick="SaveJobAsync">
+                @(_saving ? "Saving…" : "Save & queue job") <svg class="ic"><use href="#i-right" /></svg>
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly PaperSize[] PaperChoices = { PaperSize.A4, PaperSize.Legal, PaperSize.A3, PaperSize.Photo4R };
+
+    private ShopSettings settings = new();
+    private RateCard rateCard = RateCard.Sample();
+    private ElementReference dropZone;
+    private DotNetObjectReference<NewJob>? dotNetRef;
+    private bool dropAttached;
+
+    private int runId;
+    private DocumentProbe? probe;
+    private List<PageAnalysis> pages = new();
+    private string? stagedPath;
+    private string? displayName;
+    private long fileSizeBytes;
+    private PaperSize? detectedPaper;
+    private bool analysing;
+    private string? error;
+    private bool _saving;
+
+    private string customerName = "";
+    private readonly string note = "";
+    private int copies = 1;
+    private bool duplex = true;
+    private PaperSize paper = PaperSize.A4;
+    private PrintMode mode = PrintMode.Auto;
+    private CustomerChoice choice = CustomerChoice.Bw;
+    private readonly HashSet<string> selectedAddOns = new();
+    private bool showAllPages;
+    private bool reviewSmallOnly;
+
+    protected override void OnInitialized()
+    {
+        settings = Store.GetSettings();
+        rateCard = Store.GetRateCard();
+        var binding = rateCard.AddOns.FirstOrDefault(a => a.Active && a.Name.Equals("Binding", StringComparison.OrdinalIgnoreCase));
+        if (binding is not null) selectedAddOns.Add(binding.Id);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (stagedPath is null && !analysing && !dropAttached)
+        {
+            dotNetRef ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("ctrlPrint.drop.attach", dropZone, dotNetRef);
+            dropAttached = true;
+        }
+    }
+
+    public void Dispose() => dotNetRef?.Dispose();
+
+    // ---------- intake ----------
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file.Size > AnalysisService.MaxFileBytes)
+        {
+            error = "That file is larger than 100 MB.";
+            return;
+        }
+        if (!DocumentIntake.IsSupported(file.Name))
+        {
+            error = "Unsupported file type. Drop a PDF, PNG or JPG.";
+            return;
+        }
+
+        var path = Analysis.CreateUploadPath(file.Name);
+        try
+        {
+            await using (var target = File.Create(path))
+            await using (var source = file.OpenReadStream(AnalysisService.MaxFileBytes))
+            {
+                await source.CopyToAsync(target);
+            }
+            await AnalyseStagedAsync(file.Name, path, file.Size);
+        }
+        catch (Exception ex)
+        {
+            TryDelete(path);
+            error = "Couldn't read that file: " + ex.Message;
+        }
+    }
+
+    [JSInvokable]
+    public Task OnDropRejected(string message) => InvokeAsync(() =>
+    {
+        error = message;
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public async Task OnDroppedFile(string fileName, string base64)
+    {
+        await InvokeAsync(async () =>
+        {
+            if (!DocumentIntake.IsSupported(fileName))
+            {
+                error = "Unsupported file type. Drop a PDF, PNG or JPG.";
+                StateHasChanged();
+                return;
+            }
+
+            byte[] bytes;
+            try
+            {
+                bytes = Convert.FromBase64String(base64);
+            }
+            catch (Exception)
+            {
+                error = "Couldn't read that file.";
+                StateHasChanged();
+                return;
+            }
+
+            if (bytes.Length > AnalysisService.MaxFileBytes)
+            {
+                error = "That file is larger than 100 MB.";
+                StateHasChanged();
+                return;
+            }
+
+            var path = Analysis.CreateUploadPath(fileName);
+            await File.WriteAllBytesAsync(path, bytes);
+            await AnalyseStagedAsync(fileName, path, bytes.Length);
+        });
+    }
+
+    private async Task AnalyseStagedAsync(string shownName, string path, long sizeBytes)
+    {
+        var run = ++runId;
+        error = null;
+        analysing = true;
+        probe = null;
+        pages = new();
+        stagedPath = null;
+        displayName = shownName;
+        fileSizeBytes = sizeBytes;
+        detectedPaper = null;
+        showAllPages = false;
+        reviewSmallOnly = false;
+        dropAttached = false;
+        StateHasChanged();
+
+        var thresholds = Store.GetSettings().Thresholds;
+        try
+        {
+            var probed = await Task.Run(() => Analysis.Probe(path));
+            if (run != runId) return;
+            probe = probed;
+            paper = probed.DetectedPaper ?? PaperSize.A4;
+            StateHasChanged();
+
+            var progress = new CallbackProgress(p =>
+            {
+                _ = InvokeAsync(() =>
+                {
+                    if (run != runId) return;
+                    if (pages.Count < p.PageNumber)
+                    {
+                        pages.Add(p);
+                        StateHasChanged();
+                    }
+                });
+            });
+
+            var report = await Task.Run(() => Analysis.Analyse(path, thresholds, progress));
+            if (run != runId) return;
+
+            pages = report.Pages.ToList();
+            probe = new DocumentProbe(report.PageCount, report.DetectedPaper, report.WidthMm, report.HeightMm);
+            detectedPaper = report.DetectedPaper;
+            paper = report.DetectedPaper ?? PaperSize.A4;
+            stagedPath = path;
+        }
+        catch (DocumentIntakeException ex)
+        {
+            if (run == runId)
+            {
+                error = ex.Message;
+                ResetDocumentFields();
+                TryDelete(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (run == runId)
+            {
+                error = "Couldn't analyse that file: " + ex.Message;
+                ResetDocumentFields();
+                TryDelete(path);
+            }
+        }
+        finally
+        {
+            if (run == runId)
+            {
+                analysing = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void ResetDocument()
+    {
+        runId++;
+        ResetDocumentFields();
+        error = null;
+        analysing = false;
+        dropAttached = false;
+    }
+
+    private void ResetDocumentFields()
+    {
+        if (stagedPath is not null) TryDelete(stagedPath);
+        stagedPath = null;
+        displayName = null;
+        probe = null;
+        pages = new();
+        detectedPaper = null;
+        fileSizeBytes = 0;
+        showAllPages = false;
+        reviewSmallOnly = false;
+        dropAttached = false;
+    }
+
+    // ---------- pricing ----------
+
+    private List<string> SelectedAddOnIds() =>
+        rateCard.AddOns.Where(a => a.Active && selectedAddOns.Contains(a.Id)).Select(a => a.Id).ToList();
+
+    private PricingRequest? BuildRequest()
+    {
+        if (pages.Count == 0) return null;
+        return new PricingRequest(paper, Math.Max(1, copies), duplex, pages, SelectedAddOnIds(), mode, choice);
+    }
+
+    private QuotePair? CurrentQuote()
+    {
+        var request = BuildRequest();
+        return request is null ? null : PricingEngine.QuoteBoth(request, rateCard);
+    }
+
+    private bool askVisible => mode == PrintMode.Auto && quote is not null && quote.HasSmallColour;
+
+    private QuotePair? quote => CurrentQuote();
+
+    private PricingResult? totalResult
+    {
+        get
+        {
+            var request = BuildRequest();
+            return request is null ? null : PricingEngine.Price(request, rateCard);
+        }
+    }
+
+    private List<PageAnalysis> SmallPages() => pages.Where(p => p.EffectiveTier == ColourTier.SmallColour).ToList();
+
+    private int BwCount => pages.Count(p => p.EffectiveTier == ColourTier.Bw);
+    private int SmallCount => pages.Count(p => p.EffectiveTier == ColourTier.SmallColour);
+    private int FullCount => pages.Count(p => p.EffectiveTier == ColourTier.FullColour);
+
+    private int SheetsHint
+    {
+        get
+        {
+            var count = pages.Count == 0 ? (probe?.PageCount ?? 0) : pages.Count;
+            var perCopy = duplex ? (count + 1) / 2 : count;
+            return perCopy * Math.Max(1, copies);
+        }
+    }
+
+    private string ModeHint => mode switch
+    {
+        PrintMode.Bw => "Forces every page grayscale",
+        PrintMode.Colour => "Prints every page in colour",
+        _ => "Auto asks on small-colour pages"
+    };
+
+    private string ChoiceNote(PricingResult result)
+    {
+        if (mode == PrintMode.Auto && result.HasSmallColour)
+            return $" · the ticket will record that small-colour pages were printed {(choice == CustomerChoice.Bw ? "B&W" : "colour")}";
+        if (result.HasSmallColour && mode == PrintMode.Bw)
+            return " · whole job prints grayscale";
+        return "";
+    }
+
+    private static string BreakdownShort(PricingResult result) =>
+        string.Join(" + ", result.Lines.Select(l => l.Description));
+
+    private static string BreakdownShort(QuotePair? pair) =>
+        pair?.BwChoice is null ? "" : BreakdownShort(pair.BwChoice);
+
+    // ---------- page overrides & view ----------
+
+    private IEnumerable<(PageAnalysis Page, int Index)> VisiblePages()
+    {
+        var query = pages.Select((p, i) => (Page: p, Index: i));
+        if (reviewSmallOnly) query = query.Where(x => x.Page.EffectiveTier == ColourTier.SmallColour);
+        else if (!showAllPages) query = query.Take(12);
+        return query;
+    }
+
+    private void ToggleAllPages()
+    {
+        reviewSmallOnly = false;
+        showAllPages = !showAllPages;
+    }
+
+    private void ToggleReviewSmall()
+    {
+        if (reviewSmallOnly)
+        {
+            reviewSmallOnly = false;
+        }
+        else
+        {
+            showAllPages = true;
+            reviewSmallOnly = true;
+        }
+    }
+
+    private void SetOverride(int index, string? value)
+    {
+        if (index < 0 || index >= pages.Count) return;
+        ColourTier? over = value switch
+        {
+            "bw" => ColourTier.Bw,
+            "small" => ColourTier.SmallColour,
+            "full" => ColourTier.FullColour,
+            _ => null
+        };
+        pages[index] = pages[index] with { Override = over };
+    }
+
+    private void ToggleAddOn(string id)
+    {
+        if (!selectedAddOns.Remove(id)) selectedAddOns.Add(id);
+    }
+
+    // ---------- saving ----------
+
+    private async Task SaveJobAsync()
+    {
+        if (_saving) return;
+        if (stagedPath is null)
+        {
+            error = "The file is still analysing — wait a moment, then save.";
+            return;
+        }
+        var request = BuildRequest();
+        if (request is null) return;
+
+        _saving = true;
+        error = null;
+        try
+        {
+            var result = PricingEngine.Price(request, rateCard);
+            var customer = string.IsNullOrWhiteSpace(customerName) ? "Walk-in" : customerName.Trim();
+            var draft = new JobDraft(
+                customer,
+                note,
+                displayName ?? Path.GetFileName(stagedPath),
+                stagedPath,
+                fileSizeBytes,
+                probe?.PageCount ?? pages.Count,
+                detectedPaper,
+                rateCard,
+                request,
+                result);
+            var job = await Task.Run(() => Store.SaveJob(draft));
+            if (settings.AutoDeleteFiles) TryDelete(stagedPath);
+            Nav.NavigateTo($"/ticket/{job.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = "Could not save the job: " + ex.Message;
+            _saving = false;
+        }
+    }
+
+    // ---------- display helpers ----------
+
+    private static string Peso(decimal value) => "₱" + value.ToString("N2", CultureInfo.InvariantCulture);
+
+    private static string PesoSmart(decimal value) =>
+        "₱" + (value == decimal.Truncate(value)
+            ? value.ToString("N0", CultureInfo.InvariantCulture)
+            : value.ToString("N2", CultureInfo.InvariantCulture));
+
+    private static string FormatSize(long bytes) => AnalysisService.FormatSize(bytes);
+    private static string FileTag(string fileName) => AnalysisService.FileTag(fileName);
+
+    private static string PaperLabel(PaperSize? size) => size is null ? "Paper not detected" : size.Value.Short();
+    private static string ShortPaper(PaperSize size) => size == PaperSize.Photo4R ? "4R" : size.ToString();
+
+    private static string TierShort(ColourTier tier) => tier switch
+    {
+        ColourTier.Bw => "B&W",
+        ColourTier.SmallColour => "Small",
+        _ => "Colour"
+    };
+
+    private static string TierClass(ColourTier tier) => tier switch
+    {
+        ColourTier.SmallColour => "sm",
+        ColourTier.FullColour => "cl",
+        _ => ""
+    };
+
+    private static string TierLabel(PageAnalysis page)
+    {
+        var suffix = page.Override is not null ? " · over" : "";
+        return page.EffectiveTier switch
+        {
+            ColourTier.Bw => "B&W" + suffix,
+            ColourTier.SmallColour => $"Small {page.AreaPct:0.0}%" + suffix,
+            _ => $"Colour {page.AreaPct:0.0}%" + suffix
+        };
+    }
+
+    private static string OverrideKey(PageAnalysis page) => page.Override switch
+    {
+        ColourTier.Bw => "bw",
+        ColourTier.SmallColour => "small",
+        ColourTier.FullColour => "full",
+        _ => ""
+    };
+
+    private static string AddOnLabel(AddOn addOn) =>
+        addOn.Kind == AddOnKind.Percent
+            ? $"{addOn.Name} +{addOn.Amount:0.#}%"
+            : $"{addOn.Name} ₱{addOn.Amount:0.##}";
+
+    private static string SmallPageList(List<PageAnalysis> small) =>
+        string.Join(" · ", small.Select(p => $"Page {p.PageNumber} · {p.AreaPct.ToString("0.0", CultureInfo.InvariantCulture)}%"));
+
+    private static void TryDelete(string? path)
+    {
+        try { if (path is not null && File.Exists(path)) File.Delete(path); }
+        catch { /* best-effort cleanup */ }
+    }
+
+    private sealed class CallbackProgress : IProgress<PageAnalysis>
+    {
+        private readonly Action<PageAnalysis> _callback;
+        public CallbackProgress(Action<PageAnalysis> callback) => _callback = callback;
+        public void Report(PageAnalysis value) => _callback(value);
+    }
+}

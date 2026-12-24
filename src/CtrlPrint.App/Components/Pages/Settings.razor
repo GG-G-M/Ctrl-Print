@@ -1,0 +1,110 @@
+@page "/settings"
+@inject CtrlPrintStore Store
+@inject ShopNotifier Notifier
+
+<PageTitle>Settings · Ctrl+Print</PageTitle>
+
+<div class="wrap">
+    <div class="head">
+        <h1>Settings.</h1>
+        <p>Shop profile, colour thresholds and how tickets look</p>
+        <div class="acts">
+            <a class="tlink" href="/">← Today</a>
+            <button type="button" class="btn" @onclick="Save">Save settings <svg class="ic"><use href="#i-right" /></svg></button>
+        </div>
+    </div>
+
+    @if (okMessage is not null)
+    {
+        <div class="notice ok">@okMessage</div>
+    }
+    @if (error is not null)
+    {
+        <div class="notice err">@error</div>
+    }
+
+    <div class="panel" style="max-width:860px">
+        <div class="formgrid">
+            <div class="field">
+                <label for="shopName">Shop name</label>
+                <input id="shopName" type="text" @bind="shopName" />
+            </div>
+            <div class="field">
+                <label for="address">Address / branch line</label>
+                <input id="address" type="text" @bind="address" />
+            </div>
+            <div class="field">
+                <label for="operator">Operator on the counter</label>
+                <input id="operator" type="text" @bind="operatorName" />
+            </div>
+            <div class="field">
+                <label for="preset">Colour threshold preset</label>
+                <select id="preset" @bind="thresholdPreset">
+                    <option value="strict">Strict — region rule 0.5%</option>
+                    <option value="balanced">Balanced — region rule 2% (default)</option>
+                    <option value="lenient">Lenient — region rule 5%</option>
+                </select>
+                <small>B&amp;W below 0.3% colour area; full colour above 5%; the preset sets the large-region cut-off between them.</small>
+            </div>
+            <div class="field wide check">
+                <input id="autodelete" type="checkbox" @bind="autoDeleteFiles" />
+                <label for="autodelete">Delete the uploaded customer file once the job is saved</label>
+            </div>
+            <div class="field wide">
+                <label for="footer">Ticket footer</label>
+                <textarea id="footer" @bind="ticketFooter"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="rnote" style="max-width:860px">
+        Local database: <b>@Store.DatabasePath</b> · all jobs, rate cards and files stay on this PC.
+    </div>
+</div>
+
+@code {
+    private string currency = "₱";
+    private string shopName = "";
+    private string address = "";
+    private string operatorName = "";
+    private string thresholdPreset = "balanced";
+    private bool autoDeleteFiles;
+    private string ticketFooter = "";
+    private string? okMessage;
+    private string? error;
+
+    protected override void OnInitialized()
+    {
+        var loaded = Store.GetSettings();
+        currency = loaded.Currency;
+        shopName = loaded.ShopName;
+        address = loaded.Address;
+        operatorName = loaded.Operator;
+        thresholdPreset = loaded.ThresholdPreset;
+        autoDeleteFiles = loaded.AutoDeleteFiles;
+        ticketFooter = loaded.TicketFooter;
+    }
+
+    private void Save()
+    {
+        okMessage = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(shopName))
+        {
+            error = "The shop needs a name for the ticket header.";
+            return;
+        }
+
+        try
+        {
+            var updated = new ShopSettings(shopName.Trim(), address.Trim(), operatorName.Trim(), currency, thresholdPreset, autoDeleteFiles, ticketFooter);
+            Store.SaveSettings(updated);
+            Notifier.NotifyChanged();
+            okMessage = "Settings saved.";
+        }
+        catch (Exception ex)
+        {
+            error = "Could not save settings: " + ex.Message;
+        }
+    }
+}

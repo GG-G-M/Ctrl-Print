@@ -22,6 +22,13 @@ public sealed record DocumentReport(
     double HeightMm,
     IReadOnlyList<PageAnalysis> Pages);
 
+/// <summary>Fast geometry-only result shown as soon as a file is dropped (page count + paper size).</summary>
+public sealed record DocumentProbe(
+    int PageCount,
+    PaperSize? DetectedPaper,
+    double WidthMm,
+    double HeightMm);
+
 /// <summary>
 /// Drop-in document analysis (FR-01 → FR-05): counts pages, reads paper geometry from the PDF MediaBox,
 /// renders each page with PDFium at ~150 DPI and classifies its colour tier.
@@ -35,6 +42,56 @@ public static class DocumentIntake
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    /// <summary>Reads page count and paper geometry only — fast enough to run before rendering starts.</summary>
+    public static DocumentProbe Probe(string path)
+    {
+        if (!File.Exists(path))
+            throw new DocumentIntakeException("That file no longer exists.");
+
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension == ".pdf")
+        {
+            try
+            {
+                using var document = PdfDocument.Open(path);
+                if (document.NumberOfPages == 0) throw new DocumentIntakeException("This PDF has no pages.");
+                var first = document.GetPage(1);
+                var widthMm = PaperSizes.PointsToMm((double)first.Width);
+                var heightMm = PaperSizes.PointsToMm((double)first.Height);
+                return new DocumentProbe(document.NumberOfPages, PaperSizes.DetectMm(widthMm, heightMm), widthMm, heightMm);
+            }
+            catch (DocumentIntakeException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new DocumentIntakeException("Can't read this PDF — it may be password-protected or damaged. Enter the pages manually.", ex);
+            }
+        }
+
+        if (SupportedExtensions.Contains(extension))
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                using var codec = SKCodec.Create(stream);
+                if (codec is null) throw new DocumentIntakeException("Can't read this image. Try a PNG or JPG.");
+                return new DocumentProbe(1, null, 0, 0);
+            }
+            catch (DocumentIntakeException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new DocumentIntakeException("Can't read this image. Try a PNG or JPG.", ex);
+            }
+        }
+
+        throw new DocumentIntakeException("Unsupported file type. Drop a PDF, PNG or JPG.");
+    }
 
     public static DocumentReport Analyse(
         string path,
@@ -51,7 +108,7 @@ public static class DocumentIntake
         var sizeBytes = new FileInfo(path).Length;
 
         if (extension == ".pdf") return AnalysePdf(path, fileName, sizeBytes, thresholdsValue, dpi, progress);
-        if (SupportedExtensions.Contains(extension) && extension != ".pdf")
+        if (SupportedExtensions.Contains(extension))
             return AnalyseImage(path, fileName, extension, sizeBytes, thresholdsValue, progress);
 
         throw new DocumentIntakeException("Unsupported file type. Drop a PDF, PNG or JPG.");

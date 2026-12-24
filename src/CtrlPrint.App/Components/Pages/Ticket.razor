@@ -1,0 +1,183 @@
+@page "/ticket/{Id:long}"
+@using System.Globalization
+@inject CtrlPrintStore Store
+@inject IJSRuntime JS
+
+<PageTitle>Ticket #@job?.JobNo · Ctrl+Print</PageTitle>
+
+<div class="wrap" style="padding-bottom:0">
+    <div class="head no-print">
+        <h1>Job ticket.</h1>
+        <p>@(job is null ? "Not found" : $"#{job.JobNo} · saved {job.CreatedAt.ToString("dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)} · rate card v{job.RateCardVersion}")</p>
+        <div class="acts">
+            <a class="tlink" href="/">← Today</a>
+            <a class="tlink" href="/jobs">Job board</a>
+            @if (job is not null)
+            {
+                <button type="button" class="btn out" @onclick="Print">Print ticket</button>
+                @if (job.Status is JobStatus.Queued or JobStatus.Printing)
+                {
+                    <button type="button" class="btn" @onclick="() => Advance(JobStatus.Ready)">Mark ready for pickup</button>
+                }
+                else if (job.Status == JobStatus.Ready)
+                {
+                    <button type="button" class="btn" @onclick="() => Advance(JobStatus.Claimed)">Mark claimed</button>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<div class="ticket-wrap" style="padding-top:0">
+    @if (job is null)
+    {
+        <div class="panel" style="width:min(760px,100%)">
+            <p>That job was not found. <a class="tlink" href="/jobs">Back to the job board →</a></p>
+        </div>
+    }
+    else
+    {
+        <div class="ticket">
+            <div class="tk-top">
+                <div>
+                    <div class="tk-shop">@settings.ShopName</div>
+                    <div class="tk-addr">@settings.Address · counter service</div>
+                </div>
+                <div class="tk-no">
+                    <div class="kicker">Job ticket</div>
+                    <div class="big num">#@job.JobNo</div>
+                    <div class="tk-addr">@job.CreatedAt.ToString("dd MMM yyyy · h:mm tt", CultureInfo.InvariantCulture)</div>
+                </div>
+            </div>
+
+            <div class="tk-meta">
+                <div><div class="k">Customer</div><div class="v">@(string.IsNullOrWhiteSpace(job.CustomerName) ? "Walk-in" : job.CustomerName)</div></div>
+                <div><div class="k">File</div><div class="v" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@job.FileName">@job.FileName</div></div>
+                <div><div class="k">Paper</div><div class="v">@job.Paper.Short()</div></div>
+                <div><div class="k">Print</div><div class="v">@job.PageCount pp · @job.Copies @(job.Copies == 1 ? "copy" : "copies") · @(job.Duplex ? "duplex" : "single-sided")</div></div>
+            </div>
+
+            <div class="tk-lines">
+                @foreach (var line in job.Charges)
+                {
+                    <div class="tline"><span class="n">@line.Description</span><span class="v num">@Peso2(line.Amount)</span></div>
+                }
+                <div class="ttotal"><span class="l">Total</span><span class="v num">@Peso2(job.Total)</span></div>
+                <div class="rnote">
+                    @job.BwSides B&amp;W sides · @job.ColourSides colour sides · @job.Sheets @(job.Sheets == 1 ? "sheet" : "sheets")
+                    @if (job.AddOnsTotal > 0)
+                    {
+                        <text> · add-ons @Peso2(job.AddOnsTotal)</text>
+                    }
+                </div>
+            </div>
+
+            <div class="tk-choice">
+                <b>@ChoiceHeading()</b>
+                <div style="margin-top:3px">@ChoiceDetail()</div>
+                @if (job.Pages.Count > 0)
+                {
+                    <div class="pagesum">
+                        @foreach (var page in job.Pages)
+                        {
+                            <span class="pg @PageClass(page.Tier)" title="@PageTitle(page)">p@(page.PageNo) · @PageTierText(page)</span>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="tk-foot">
+                <span>Rate card v@(job.RateCardVersion) · prices snapshot on save</span>
+                <span>@settings.TicketFooter</span>
+            </div>
+        </div>
+        <div class="toolbar no-print" style="width:min(760px,100%)">
+            <a class="tlink" href="/new-job">Start another job →</a>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private JobRecord? job;
+    private ShopSettings settings = new();
+
+    protected override void OnParametersSet() => Load();
+
+    private void Load()
+    {
+        job = Store.GetJob(Id);
+        settings = Store.GetSettings();
+    }
+
+    private async Task Print() => await JS.InvokeVoidAsync("ctrlPrint.print");
+
+    private void Advance(JobStatus status)
+    {
+        Store.UpdateJobStatus(Id, status);
+        Load();
+    }
+
+    private static string Peso2(decimal value) => "₱" + value.ToString("N2", CultureInfo.InvariantCulture);
+
+    private string ChoiceHeading()
+    {
+        if (job is null) return "";
+        if (!job.HasSmallColour) return "Priced from the rate card";
+        if (job.PrintMode == PrintMode.Bw) return "Whole job printed in grayscale";
+        if (job.PrintMode == PrintMode.Colour) return "Whole job printed in colour";
+        return job.Choice == CustomerChoice.Colour
+            ? "Customer chose Colour for the small-colour pages"
+            : "Customer chose B&W for the small-colour pages";
+    }
+
+    private string ChoiceDetail()
+    {
+        if (job is null) return "";
+        var small = job.Pages.Where(p => p.Tier == ColourTier.SmallColour).Select(p => p.PageNo).ToList();
+
+        if (!job.HasSmallColour)
+            return "No small-colour pages were detected, so the job priced directly from your rate card.";
+
+        if (job.PrintMode == PrintMode.Bw)
+            return "Print mode was set to B&W — every page, including colour pages, prints grayscale.";
+        if (job.PrintMode == PrintMode.Colour)
+            return "Print mode was set to Colour — every page prints in colour.";
+
+        if (job.Choice == CustomerChoice.Colour)
+            return $"Small-colour pages {(small.Count > 0 ? "(p" + string.Join(", p", small) + ")" : "")} print in colour and are charged at the colour rate.";
+
+        // B&W choice: small-colour pages print grayscale.
+        var savedPages = small.Count;
+        var bwLine = job.Charges.FirstOrDefault(c => c.Description.Contains("B&W sides"));
+        var colourLine = job.Charges.FirstOrDefault(c => c.Description.Contains("colour sides"));
+        var saving = savedPages > 0 && bwLine is not null && colourLine is not null
+            ? savedPages * job.Copies * (colourLine.UnitRate - bwLine.UnitRate)
+            : 0m;
+        var pagesText = small.Count > 0 ? "(p" + string.Join(", p", small) + ")" : "";
+        var savingText = saving > 0 ? $" — saved {Peso2(saving)}" : "";
+        return $"Small-colour pages {pagesText} print grayscale{savingText}. The ticket records this choice, so the output and the price agree.";
+    }
+
+    private static string PageClass(ColourTier tier) => tier switch
+    {
+        ColourTier.SmallColour => "small",
+        ColourTier.FullColour => "full",
+        _ => ""
+    };
+
+    private static string PageTierText(JobPageRecord page)
+    {
+        var printed = page.ChosenMode == PrintMode.Colour ? "colour" : "B&W";
+        return page.Tier switch
+        {
+            ColourTier.SmallColour => $"small · print {printed}",
+            ColourTier.FullColour => $"full · print {printed}",
+            _ => "B&W"
+        };
+    }
+
+    private static string PageTitle(JobPageRecord page) =>
+        $"p{page.PageNo}: detected {page.Tier} ({page.AreaPct:0.0}%), printed {page.ChosenMode}" + (page.Overridden ? ", overridden" : "");
+}

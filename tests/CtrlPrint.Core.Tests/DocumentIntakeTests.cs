@@ -90,6 +90,17 @@ public class DocumentIntakeTests
     }
 
     [Fact]
+    public void Probe_SampleThesisPdf_ReadsCountAndPaperWithoutRendering()
+    {
+        var probe = DocumentIntake.Probe(SamplePdf());
+
+        Assert.Equal(24, probe.PageCount);
+        Assert.Equal(PaperSize.A4, probe.DetectedPaper);
+        Assert.InRange(probe.WidthMm, 209.5, 210.5);
+        Assert.InRange(probe.HeightMm, 296.5, 297.5);
+    }
+
+    [Fact]
     public void UnsupportedFile_ThrowsFriendlyError()
     {
         var path = Path.Combine(Path.GetTempPath(), $"ctrlprint-{Guid.NewGuid():N}.txt");

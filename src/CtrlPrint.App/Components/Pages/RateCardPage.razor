@@ -1,0 +1,190 @@
+@page "/rate-card"
+@using System.Globalization
+@inject CtrlPrintStore Store
+
+<PageTitle>Rate card · Ctrl+Print</PageTitle>
+
+<div class="wrap">
+    <div class="head">
+        <h1>Rate card.</h1>
+        <p>Version v@(card.Version) · saving creates a new version, and saved jobs keep their snapshot</p>
+        <div class="acts">
+            <a class="tlink" href="/">← Today</a>
+            <button type="button" class="btn" disabled="@saving" @onclick="SaveAsync">@(saving ? "Saving…" : $"Save as v{card.Version + 1}") <svg class="ic"><use href="#i-right" /></svg></button>
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="notice err">@error</div>
+    }
+    @if (okMessage is not null)
+    {
+        <div class="notice ok">@okMessage</div>
+    }
+
+    <div class="dgrid">
+        <div class="dcol">
+            <div class="shead"><div class="kicker">Per-side rates</div><span style="font-size:11.5px;color:var(--muted)">@card.Name</span></div>
+            <div class="rule" style="background:var(--ink);margin-bottom:12px"></div>
+            <table class="rate-table">
+                <thead>
+                    <tr>
+                        <th>Paper</th>
+                        <th>B&amp;W / side (₱)</th>
+                        <th>Colour / side (₱)</th>
+                        <th>Duplex discount (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td class="b">@row.Paper.Short()</td>
+                            <td><input type="number" min="0" step="0.01" @bind="row.Bw" @bind:culture="CultureInfo.InvariantCulture" aria-label="B&W rate for @row.Paper" /></td>
+                            <td><input type="number" min="0" step="0.01" @bind="row.Colour" @bind:culture="CultureInfo.InvariantCulture" aria-label="Colour rate for @row.Paper" /></td>
+                            <td><input type="number" min="0" max="100" step="0.1" @bind="row.DuplexDiscount" @bind:culture="CultureInfo.InvariantCulture" aria-label="Duplex discount for @row.Paper" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="rnote" style="margin-top:12px">
+                Duplex prints both sides at the per-side rate and halves the sheet count unless a discount above 0 is set.
+                Small-colour pages follow the customer's B&amp;W / Colour choice — no separate spot-colour rate is used by default.
+            </div>
+
+            <div class="shead" style="margin-top:24px"><div class="kicker">Add-ons</div><span style="font-size:11.5px;color:var(--muted)">Rush is % of the print subtotal</span></div>
+            <div class="rule" style="background:var(--ink);margin-bottom:12px"></div>
+            <table class="addon-table">
+                <thead>
+                    <tr>
+                        <th style="width:64px">Active</th>
+                        <th>Name</th>
+                        <th style="width:130px">Kind</th>
+                        <th style="width:120px">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var addOn in addOns)
+                    {
+                        <tr>
+                            <td><input type="checkbox" @bind="addOn.Active" aria-label="Active @addOn.Name" /></td>
+                            <td><input type="text" @bind="addOn.Name" aria-label="Name @addOn.Id" /></td>
+                            <td>
+                                <select value="@(addOn.Kind == AddOnKind.Fixed ? "fixed" : "percent")" @onchange="e => SetKind(addOn, e.Value?.ToString())" aria-label="Kind @addOn.Name">
+                                    <option value="fixed">Fixed ₱</option>
+                                    <option value="percent">Percent %</option>
+                                </select>
+                            </td>
+                            <td><input type="number" min="0" step="0.01" @bind="addOn.Amount" @bind:culture="CultureInfo.InvariantCulture" aria-label="Amount @addOn.Name" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="dcol">
+            <div class="rail">
+                <div class="rsec">
+                    <div class="kicker">How pricing works</div>
+                    <div class="rnote" style="margin-top:0">
+                        Every printed side is charged by the mode it actually prints:
+                        B&amp;W sides at the B&amp;W rate, colour sides at the colour rate.
+                        Copies multiply the sides; duplex groups them two per sheet.
+                    </div>
+                </div>
+                <div class="rsec">
+                    <div class="kicker">Small-colour ask</div>
+                    <div class="rnote" style="margin-top:0">
+                        Pages with a little colour show both quotes — print them B&amp;W or Colour.
+                        Choosing B&amp;W charges the B&amp;W rate and records grayscale output on the ticket.
+                    </div>
+                </div>
+                <div class="rsec" style="border-bottom:0">
+                    <div class="kicker">Versioning</div>
+                    <div class="rnote" style="margin-top:0">
+                        This is version <b>v@(card.Version)</b>. Saving writes <b>v@(card.Version + 1)</b>;
+                        old jobs still show the version they were priced with.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RateCard card = RateCard.Sample();
+    private List<RowEdit> rows = new();
+    private List<AddOnEdit> addOns = new();
+    private bool saving;
+    private string? error;
+    private string? okMessage;
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
+    {
+        card = Store.GetRateCard();
+        rows = card.Rows.Select(r => new RowEdit { Paper = r.Paper, Bw = r.BwPerSide, Colour = r.ColourPerSide, DuplexDiscount = r.DuplexDiscountPct }).ToList();
+        addOns = card.AddOns.Select(a => new AddOnEdit { Id = a.Id, Name = a.Name, Kind = a.Kind, Amount = a.Amount, Active = a.Active }).ToList();
+    }
+
+    private static void SetKind(AddOnEdit addOn, string? value) => addOn.Kind = value == "percent" ? AddOnKind.Percent : AddOnKind.Fixed;
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        okMessage = null;
+
+        if (rows.Any(r => r.Bw < 0 || r.Colour < 0 || r.DuplexDiscount < 0 || r.DuplexDiscount > 100))
+        {
+            error = "Rates cannot be negative and the duplex discount must be between 0 and 100%.";
+            return;
+        }
+        if (addOns.Any(a => string.IsNullOrWhiteSpace(a.Name) || a.Amount < 0))
+        {
+            error = "Every add-on needs a name and a non-negative amount.";
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var updated = card with
+            {
+                Rows = rows.Select(r => new RateRow(r.Paper, r.Bw, r.Colour, r.DuplexDiscount)).ToList(),
+                AddOns = addOns.Select(a => new AddOn(a.Id, a.Name.Trim(), a.Kind, a.Amount, a.Active)).ToList()
+            };
+            var saved = await Task.Run(() => Store.SaveRateCard(updated));
+            card = saved;
+            rows = card.Rows.Select(r => new RowEdit { Paper = r.Paper, Bw = r.BwPerSide, Colour = r.ColourPerSide, DuplexDiscount = r.DuplexDiscountPct }).ToList();
+            addOns = card.AddOns.Select(a => new AddOnEdit { Id = a.Id, Name = a.Name, Kind = a.Kind, Amount = a.Amount, Active = a.Active }).ToList();
+            okMessage = $"Saved as version v{card.Version}. New jobs will use these rates; old jobs keep their snapshot.";
+        }
+        catch (Exception ex)
+        {
+            error = "Could not save the rate card: " + ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private sealed class RowEdit
+    {
+        public PaperSize Paper { get; set; }
+        public decimal Bw { get; set; }
+        public decimal Colour { get; set; }
+        public decimal DuplexDiscount { get; set; }
+    }
+
+    private sealed class AddOnEdit
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public AddOnKind Kind { get; set; }
+        public decimal Amount { get; set; }
+        public bool Active { get; set; }
+    }
+}
