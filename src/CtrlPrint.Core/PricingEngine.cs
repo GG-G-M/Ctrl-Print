@@ -30,22 +30,8 @@ public static class PricingEngine
 
         foreach (var page in request.Pages)
         {
-            var tier = page.EffectiveTier;
-            if (tier == ColourTier.SmallColour) hasSmallColour = true;
-
-            var printedColour = request.Mode switch
-            {
-                PrintMode.Bw => false,
-                PrintMode.Colour => true,
-                _ => tier switch
-                {
-                    ColourTier.FullColour => true,
-                    ColourTier.SmallColour => request.Choice == CustomerChoice.Colour,
-                    _ => false
-                }
-            };
-
-            if (printedColour) colourPages++; else bwPages++;
+            if (page.EffectiveTier == ColourTier.SmallColour) hasSmallColour = true;
+            if (PrintsColour(page, request.Mode, request.Choice)) colourPages++; else bwPages++;
         }
 
         var bwSides = bwPages * request.Copies;
@@ -105,6 +91,26 @@ public static class PricingEngine
             total,
             request.Choice,
             hasSmallColour);
+    }
+
+    /// <summary>
+    /// Whether a page prints in colour under the job's mode and the customer's small-colour choice.
+    /// B&amp;W mode forces every page grayscale; Colour mode forces every page colour;
+    /// Auto prints full-colour pages in colour and small-colour pages per the recorded choice.
+    /// </summary>
+    public static bool PrintsColour(PageAnalysis page, PrintMode mode, CustomerChoice choice)
+    {
+        return mode switch
+        {
+            PrintMode.Bw => false,
+            PrintMode.Colour => true,
+            _ => page.EffectiveTier switch
+            {
+                ColourTier.FullColour => true,
+                ColourTier.SmallColour => choice == CustomerChoice.Colour,
+                _ => false
+            }
+        };
     }
 
     /// <summary>

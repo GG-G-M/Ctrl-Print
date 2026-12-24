@@ -16,6 +16,13 @@ public sealed record ColourThresholds(
     public static ColourThresholds Balanced => new(0.3, 5.0, 25.0, 2.0);
     public static ColourThresholds Lenient => new(0.3, 5.0, 25.0, 5.0);
 
+    public static ColourThresholds FromPreset(string? preset) => (preset ?? "").Trim().ToLowerInvariant() switch
+    {
+        "strict" => Strict,
+        "lenient" => Lenient,
+        _ => Balanced
+    };
+
     public ColourTier Classify(double areaPct, double bboxPct, double largestRegionPct)
     {
         if (areaPct < NoisePct) return ColourTier.Bw;

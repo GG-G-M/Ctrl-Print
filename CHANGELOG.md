@@ -2,6 +2,15 @@
 
 All notable changes to Ctrl-Print are recorded here. Versions follow SemVer and each phase is a tagged release.
 
+## [v0.4.0] — 2026-12-25 — Phase 1 · intake and storage
+
+### Added
+- `CtrlPrint.Analysis`: PDF page count and MediaBox paper class (A4 / Legal / A3 / Photo 4R), PDFium render at 150 DPI, per-page chroma metrics and tier; PNG/JPG single-page intake; friendly errors for unreadable files.
+- `samples/Reyes_Thesis_Ch1-3.pdf` + generator script: 24 A4 pages (18 B&W, 3 small colour on p5/p9/p17, 3 full colour on p4/p11/p22) for offline acceptance.
+- End-to-end intake test: sample PDF → A4 → 18/3/3 tiers → quotes ₱112 as B&W vs ₱127 as colour with binding (saves ₱15).
+- `CtrlPrint.Storage`: SQLite schema (settings, versioned rate cards, jobs, files, pages, charges), job save with immutable snapshot, daily summary, status updates, rate-card versioning that keeps old job snapshots intact.
+- `PricingEngine.PrintsColour` and `ColourThresholds.FromPreset` helpers; 30 tests passing.
+
 ## [v0.3.0] — 2026-12-25 — Phase 1 · core engine
 
 ### Added
