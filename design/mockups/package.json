@@ -1,0 +1,13 @@
+{
+  "name": "ctrl-print-mockups",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hand-built HTML mockups for Ctrl-Print UI directions, screenshotted with puppeteer-core",
+  "type": "module",
+  "scripts": {
+    "shoot": "node shoot.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

@@ -1,0 +1,26 @@
+# Node (design mockups)
+node_modules/
+npm-debug.log*
+
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.cache
+
+# Build & local data
+publish/
+dist/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

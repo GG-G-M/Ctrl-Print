@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ctrl-Print — 03 Night Counter</title>
+<style>
+  :root{
+    --bg:#0b1322; --panel:#111c33; --panel2:#16233d; --line:#1f2f4d; --ink:#e7eefc; --muted:#8fa2bf;
+    --cyan:#22d3ee; --cyan-d:#0e7490; --cyan-l:rgba(34,211,238,.12);
+    --amber:#fbbf24; --amber-l:rgba(251,191,36,.13);
+    --green:#34d399; --green-l:rgba(52,211,153,.13);
+    --grey:#94a3b8; --grey-l:rgba(148,163,184,.14);
+    --mono:"Cascadia Mono","Consolas",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#05080f;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);font-size:13.5px;display:flex;flex-direction:column;gap:28px;align-items:flex-start}
+  .screen{width:1440px;height:900px;background:radial-gradient(1100px 500px at 78% -10%,#12294a 0%,rgba(18,41,74,0) 60%),radial-gradient(800px 400px at 0% 110%,#101f38 0%,rgba(16,31,56,0) 60%),var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative}
+  svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+  /* top nav */
+  .top{height:60px;background:rgba(9,17,31,.86);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:26px;flex:none}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#0891b2,#22d3ee);color:#06121f;display:grid;place-items:center;box-shadow:0 0 18px rgba(34,211,238,.35)}
+  .logo svg.ic{width:19px;height:19px;stroke-width:2}
+  .bname{font-size:16px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+  .bsub{font-size:10.5px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-top:1px}
+  .tabs{display:flex;gap:4px;margin-left:18px}
+  .tab{height:34px;padding:0 14px;border-radius:8px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#9fb1cd}
+  .tab svg.ic{width:16px;height:16px}
+  .tab.active{color:var(--cyan);background:var(--cyan-l);box-shadow:inset 0 -2px 0 var(--cyan)}
+  .tab .b{background:#ef4444;color:#fff;border-radius:8px;font-size:10px;padding:0 5px;font-weight:700}
+  .top .sp{flex:1}
+  .tmeta{font-size:12px;color:var(--muted)}
+  .userchip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 4px;font-size:12.5px;font-weight:600}
+  .avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#0e7490,#22d3ee);color:#06121f;display:grid;place-items:center;font-weight:800;font-size:11px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+
+  .body{padding:16px 24px 18px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+  .greet{display:flex;align-items:baseline;gap:12px;flex:none}
+  .greet h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
+  .greet span{font-size:12.5px;color:var(--muted)}
+  .greet .r{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--green)}
+  .card{background:linear-gradient(180deg,rgba(22,35,61,.92),rgba(17,28,51,.92));border:1px solid var(--line);border-radius:14px;position:relative}
+  .card.glow{border-color:rgba(34,211,238,.32);box-shadow:0 0 0 1px rgba(34,211,238,.06),0 14px 40px rgba(0,0,0,.35)}
+  .lbl{font-size:10.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+  .link{color:var(--cyan);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:3px;text-decoration:none}
+  .link svg.ic{width:13px;height:13px}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:none}
+  .kpi{padding:12px 15px;display:flex;align-items:center;gap:12px}
+  .kic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none}
+  .kval{font-size:24px;font-weight:700;line-height:1.15;margin-top:2px}
+  .kval small{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0}
+  .ksub{font-size:11px;color:var(--muted);margin-top:1px}
+  .cyan{color:var(--cyan)} .amber{color:var(--amber)} .green{color:var(--green)}
+  .kic.c{background:var(--cyan-l);color:var(--cyan);border:1px solid rgba(34,211,238,.25)}
+  .kic.a{background:var(--amber-l);color:var(--amber);border:1px solid rgba(251,191,36,.25)}
+  .kic.g{background:var(--green-l);color:var(--green);border:1px solid rgba(52,211,153,.25)}
+  .kic.v{background:rgba(167,139,250,.13);color:#c4b5fd;border:1px solid rgba(167,139,250,.25)}
+
+  .grid{display:grid;grid-template-columns:1.52fr 1fr;gap:12px;flex:1;min-height:0}
+  .col{display:flex;flex-direction:column;gap:12px;min-height:0}
+  .chead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+
+  /* now printing */
+  .now{padding:14px 16px;flex:none}
+  .nowtop{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .live{display:inline-flex;align-items:center;gap:6px;background:var(--cyan-l);color:var(--cyan);border:1px solid rgba(34,211,238,.3);border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px}
+  .live i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  .jobtitle{font-size:19px;font-weight:700;letter-spacing:-.01em}
+  .jobmeta{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .nowbody{display:flex;align-items:center;gap:16px}
+  .progwrap{flex:1}
+  .prog{height:12px;border-radius:99px;background:#0a1527;border:1px solid #1c3050;overflow:hidden}
+  .prog i{display:block;height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,#0891b2,#22d3ee);box-shadow:0 0 16px rgba(34,211,238,.55)}
+  .progmeta{display:flex;justify-content:space-between;margin-top:6px;font-size:11.5px;color:var(--muted)}
+  .progmeta b{color:var(--ink);font-weight:600}
+  .nowprice{text-align:right;flex:none;min-width:92px}
+  .nowprice .p{font-size:24px;font-weight:700;color:var(--cyan)}
+  .nowprice .s{font-size:11px;color:var(--muted);margin-top:1px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;font-family:inherit;font-weight:700;white-space:nowrap;border:1px solid var(--line);background:var(--panel2);color:var(--ink);height:38px;padding:0 14px;font-size:12.5px}
+  .btn svg.ic{width:15px;height:15px}
+  .btn.cy{background:linear-gradient(135deg,#0891b2,#22d3ee);color:#04121d;border:0;box-shadow:0 6px 20px rgba(34,211,238,.28)}
+  .btn.sm{height:32px;padding:0 11px;font-size:12px}
+
+  .qrow{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #1a2942}
+  .qrow:first-of-type{border-top:0;padding-top:2px}
+  .qnum{font-family:var(--mono);font-size:11.5px;color:var(--cyan);background:var(--cyan-l);border:1px solid rgba(34,211,238,.22);border-radius:7px;padding:4px 7px;flex:none}
+  .qnum.a{color:var(--amber);background:var(--amber-l);border-color:rgba(251,191,36,.22)}
+  .qnum.g{color:var(--grey);background:var(--grey-l);border-color:rgba(148,163,184,.2)}
+  .qmain{flex:1;min-width:0}
+  .qname{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .qprice{font-family:var(--mono);font-weight:700;font-size:14px;width:60px;text-align:right;color:var(--ink)}
+  .pill{display:inline-flex;align-items:center;border-radius:999px;font-size:10.5px;font-weight:700;padding:3px 9px;white-space:nowrap}
+  .pill.cy{background:var(--cyan-l);color:var(--cyan)} .pill.am{background:var(--amber-l);color:var(--amber)}
+  .pill.gr{background:var(--green-l);color:var(--green)} .pill.gy{background:var(--grey-l);color:#b6c3d6}
+
+  table{width:100%;border-collapse:collapse}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);text-align:left;font-weight:700;padding:0 8px 6px 0}
+  td{padding:8px 8px 8px 0;border-top:1px solid #1a2942;font-size:12.5px;white-space:nowrap}
+  td.r,th.r{text-align:right;padding-right:12px}
+  .jt{font-family:var(--mono);font-size:11.5px;color:var(--muted);width:52px}
+  td.b{font-weight:700} td.mut{color:var(--muted)}
+  .recent{padding:12px 16px 8px;flex:1;min-height:0}
+
+  /* right col */
+  .drop{padding:14px 16px;border:1.5px dashed rgba(34,211,238,.45);background:linear-gradient(180deg,rgba(34,211,238,.08),rgba(17,28,51,.9));display:flex;align-items:center;gap:13px;flex:none}
+  .drop .dic{width:44px;height:44px;border-radius:12px;background:var(--cyan-l);border:1px solid rgba(34,211,238,.3);color:var(--cyan);display:grid;place-items:center;flex:none}
+  .drop b{font-size:14px;display:block}
+  .drop span{font-size:11.5px;color:var(--muted)}
+  .printer{padding:12px 16px;flex:none}
+  .prow{display:flex;align-items:center;gap:10px}
+  .pname{font-size:14px;font-weight:700}
+  .pmeta{font-size:11.5px;color:var(--muted);margin-top:1px}
+  .inks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .ink{background:#0c1729;border:1px solid #1c2d4b;border-radius:9px;padding:7px 9px}
+  .ink span{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.06em}
+  .ink b{display:block;font-family:var(--mono);font-size:12.5px;margin:3px 0 5px}
+  .ink .bar{height:4px;background:#1c2d4b;border-radius:99px;overflow:hidden}
+  .ink .bar i{display:block;height:100%;border-radius:99px}
+  .mix{padding:12px 16px 14px;flex:1;min-height:0}
+  .mixbar{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:9px 0 11px;background:#0a1527;gap:2px}
+  .mixbar i{display:block;height:100%}
+  .mrow{display:flex;align-items:center;gap:9px;padding:6px 0;border-top:1px solid #1a2942;font-size:12.5px}
+  .mrow:first-of-type{border-top:0}
+  .sw{width:8px;height:8px;border-radius:2px;flex:none}
+  .mrow .n{margin-left:auto;font-family:var(--mono);font-weight:700}
+  .mrow .pct{color:var(--muted);font-family:var(--mono);font-size:11.5px;width:40px;text-align:right}
+  .ratebox{margin-top:8px;background:#0c1729;border:1px solid #1c2d4b;border-radius:10px;padding:9px 11px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .ratebox b{color:var(--ink)}
+
+  /* ---------- NEW JOB ---------- */
+  .jhead{display:flex;align-items:center;gap:10px;flex:none}
+  .back{width:34px;height:34px;border-radius:9px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
+  .back svg.ic{width:16px;height:16px}
+  .jhead h2{font-size:19px;font-weight:700;letter-spacing:-.02em}
+  .jhead .crumbs{font-size:12px;color:var(--muted);margin-left:2px}
+  .sp{flex:1}
+  .jgrid{display:grid;grid-template-columns:1.36fr 1fr;gap:14px;flex:1;min-height:0}
+  .jcol{display:flex;flex-direction:column;gap:12px;min-height:0}
+  .filecard{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 16px}
+  .fhead{display:flex;align-items:center;gap:12px}
+  .pdfic{width:42px;height:50px;border-radius:9px;background:linear-gradient(160deg,#f87171,#dc2626);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:800;letter-spacing:.04em;flex:none}
+  .fname{font-size:15.5px;font-weight:700}
+  .fmeta{font-size:12px;color:var(--muted);margin-top:2px}
+  .iconbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);background:var(--panel2)}
+  .iconbtn svg.ic{width:15px;height:15px}
+  .fbadges{display:flex;gap:7px;margin-top:11px;align-items:center}
+  .divider{height:1px;background:#1a2942;margin:12px 0 10px}
+  .pghead{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .pghead b{font-size:13px}
+  .pghead span{font-size:11.5px;color:var(--muted)}
+  .thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}
+  .tile{border:1px solid var(--line);border-radius:11px;background:#0c1729;padding:6px 6px 5px;display:flex;flex-direction:column;gap:5px}
+  .tile.sel{border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.07);box-shadow:0 0 0 2px rgba(251,191,36,.18)}
+  .paper{height:92px;background:#e9eef6;border-radius:4px;padding:9px 8px;display:flex;flex-direction:column;gap:4px;overflow:hidden;position:relative}
+  .paper .ln{height:3px;border-radius:2px;background:#b9c6d8}
+  .paper .ln.sh{width:56%} .paper .ln.md{width:82%}
+  .paper .head{height:5px;width:62%;background:#334155;border-radius:2px}
+  .paper .im{border-radius:3px;background:linear-gradient(135deg,#2563eb,#38bdf8 55%,#f472b6)}
+  .paper .logo{width:12px;height:12px;border-radius:3px;background:#e11d48;position:absolute;top:7px;right:7px}
+  .paper .stamp{width:17px;height:17px;border-radius:50%;border:2px solid #dc2626;position:absolute;right:7px;bottom:7px;opacity:.85}
+  .tlab{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--muted);font-weight:600}
+  .tlab b{color:var(--ink);font-weight:700}
+  .tdot{width:6px;height:6px;border-radius:50%;flex:none}
+  .addfile{margin-top:auto;height:46px;border:1.5px dashed #2b4268;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--cyan);font-weight:700;font-size:12.5px;background:rgba(34,211,238,.04);flex:none}
+
+  .pane{padding:13px 16px;flex:none}
+  .setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #1a2942}
+  .setrow:first-of-type{border-top:0;padding-top:2px}
+  .setlab{font-size:13px;font-weight:700}
+  .sethint{font-size:11px;color:var(--muted);margin-top:1px;font-weight:400}
+  .stepper{display:flex;align-items:center;border:1px solid #2a3f63;border-radius:10px;overflow:hidden;height:40px;background:#0c1729}
+  .stepper button{width:40px;height:40px;border:0;background:transparent;font-size:18px;font-weight:700;color:var(--cyan);font-family:inherit}
+  .stepper span{width:38px;text-align:center;font-weight:700;font-size:15px;font-family:var(--mono)}
+  .toggle{width:44px;height:24px;border-radius:99px;background:#0a1527;border:1px solid #2a3f63;position:relative;flex:none}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#7c8fa8}
+  .toggle.on{background:rgba(34,211,238,.25);border-color:rgba(34,211,238,.5)}
+  .toggle.on::after{left:auto;right:3px;background:var(--cyan);box-shadow:0 0 8px rgba(34,211,238,.6)}
+  .seg{display:inline-flex;background:#0a1527;border:1px solid #22365a;border-radius:10px;padding:3px;gap:2px}
+  .seg b{font-size:12px;font-weight:600;padding:6px 11px;border-radius:7px;color:var(--muted);white-space:nowrap}
+  .seg b.on{background:rgba(34,211,238,.14);color:var(--cyan);box-shadow:inset 0 0 0 1px rgba(34,211,238,.35);font-weight:700}
+  .addons{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .addon{display:inline-flex;align-items:center;gap:5px;border:1px solid #2a3f63;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;background:#0c1729;color:var(--ink)}
+  .addon.on{background:var(--cyan-l);border-color:rgba(34,211,238,.45);color:var(--cyan)}
+
+  .ask{padding:14px 16px 15px;border:1px solid rgba(251,191,36,.55);border-radius:14px;background:linear-gradient(180deg,rgba(251,191,36,.1),rgba(17,28,51,.95) 46%);box-shadow:0 0 0 3px rgba(251,191,36,.1),0 16px 36px rgba(0,0,0,.35);flex:1;display:flex;flex-direction:column}
+  .askhead{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .aic{width:36px;height:36px;border-radius:10px;background:var(--amber-l);border:1px solid rgba(251,191,36,.4);color:var(--amber);display:grid;place-items:center;flex:none}
+  .askhead b{font-size:14.5px;display:block}
+  .askhead span{font-size:12px;color:var(--muted)}
+  .asklist{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .asklist span{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.28);border-radius:7px;font-size:11px;padding:3px 8px;color:#fcd34d;font-weight:600}
+  .opt{display:flex;align-items:center;gap:11px;border:1.5px solid #273b5d;border-radius:11px;padding:9px 11px;margin-top:8px;background:rgba(12,23,41,.75)}
+  .opt.on{border-color:var(--cyan);background:rgba(34,211,238,.09);box-shadow:0 0 0 2px rgba(34,211,238,.14)}
+  .opt .oic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none}
+  .opt.bw .oic{background:#334155;color:#e2e8f0} .opt.clr .oic{background:linear-gradient(135deg,#2563eb,#f472b6);color:#fff}
+  .opt .ot{flex:1}
+  .opt .ot b{font-size:13.5px;display:block}
+  .opt .ot span{font-size:11.5px;color:var(--muted)}
+  .opt .op{font-family:var(--mono);font-size:18px;font-weight:700}
+  .save{font-size:10px;font-weight:700;background:var(--green-l);color:var(--green);border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+  .review{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:11.5px;color:var(--muted)}
+  .review a{color:var(--cyan);font-weight:700;text-decoration:none;font-size:12px}
+  .note{margin-top:10px;background:rgba(12,23,41,.75);border:1px solid #22365a;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#b7c6dc;display:flex;gap:8px;align-items:center}
+  .note svg.ic{width:14px;height:14px;color:var(--cyan)}
+
+  .totalbar{height:72px;background:linear-gradient(180deg,rgba(22,35,61,.96),rgba(13,24,43,.98));border:1px solid rgba(34,211,238,.3);border-radius:14px;box-shadow:0 0 0 1px rgba(34,211,238,.06),0 12px 34px rgba(0,0,0,.4);padding:0 14px 0 18px;display:flex;align-items:center;gap:16px;flex:none}
+  .totalbar .tl{flex:1;min-width:0}
+  .totalbar .t1{font-size:13px;font-weight:700}
+  .totalbar .t2{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .totalbar .amt{font-family:var(--mono);font-size:32px;font-weight:700;color:var(--cyan);text-shadow:0 0 22px rgba(34,211,238,.35)}
+  .totalbar .go{height:48px;padding:0 22px;font-size:14px;border-radius:11px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="7" cy="18" r="2.2"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-peso" viewBox="0 0 24 24"><path d="M7 20V4h6a4.5 4.5 0 0 1 0 9H7M5 8.5h9M5 12.5h9"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============================ SCREEN 1 · DASHBOARD ============================ -->
+<section class="screen" id="screen-dashboard">
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg class="ic"><use href="#i-print"/></svg></div>
+      <div><div class="bname">Ctrl+Print</div><div class="bsub">Reyes Print &amp; Copy</div></div>
+    </div>
+    <nav class="tabs">
+      <div class="tab active"><svg class="ic"><use href="#i-grid"/></svg>Today</div>
+      <div class="tab"><svg class="ic"><use href="#i-plus"/></svg>New job</div>
+      <div class="tab"><svg class="ic"><use href="#i-list"/></svg>Queue <span class="b">3</span></div>
+      <div class="tab"><svg class="ic"><use href="#i-tag"/></svg>Rate card</div>
+      <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg>Settings</div>
+    </nav>
+    <div class="sp"></div>
+    <div class="tmeta">Fri, 25 Dec 2026 · 7:42 PM</div>
+    <div class="userchip"><div class="avatar">AN</div>Ana · Counter 1</div>
+  </header>
+
+  <div class="body">
+    <div class="greet">
+      <h1>Evening shift, Ana.</h1>
+      <span>34 jobs priced today · 5 waiting for pickup</span>
+      <div class="r"><span class="dot"></span>Epson L3250 online</div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi"><div class="kic c"><svg class="ic"><use href="#i-peso"/></svg></div><div><div class="lbl">Today's sales</div><div class="kval mono">₱2,480</div><div class="ksub">▲ 12% vs yesterday</div></div></div>
+      <div class="card kpi"><div class="kic v"><svg class="ic"><use href="#i-stack"/></svg></div><div><div class="lbl">Jobs today</div><div class="kval mono">34</div><div class="ksub">3 still in the queue</div></div></div>
+      <div class="card kpi"><div class="kic a"><svg class="ic"><use href="#i-file"/></svg></div><div><div class="lbl">Pages printed</div><div class="kval mono">412</div><div class="ksub">92 in full colour</div></div></div>
+      <div class="card kpi"><div class="kic g"><svg class="ic"><use href="#i-check"/></svg></div><div><div class="lbl">Ready for pickup</div><div class="kval mono">5 <small>jobs</small></div><div class="ksub">2 texted already</div></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="col">
+        <div class="card glow now">
+          <div class="nowtop">
+            <span class="live"><i></i>Now printing</span>
+            <span class="qnum" style="margin-left:2px">#1042</span>
+            <span style="margin-left:auto;font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:5px"><svg class="ic" style="width:13px;height:13px"><use href="#i-clock"/></svg>Started 7:38 PM</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:12px">
+            <div style="flex:1;min-width:0">
+              <div class="jobtitle">Reyes, J. — Thesis Ch 1–3</div>
+              <div class="jobmeta">24 pp · A4 · Duplex · 1 copy · small colour printed <b style="color:var(--amber)">B&amp;W</b></div>
+            </div>
+            <button class="btn sm"><svg class="ic"><use href="#i-pause"/></svg>Pause</button>
+          </div>
+          <div class="nowbody" style="margin-top:12px">
+            <div class="progwrap">
+              <div class="prog"><i></i></div>
+              <div class="progmeta"><span><b>38%</b> · sheet 7 of 12</span><span>page 9 / 24 · <b class="cyan">~4 min left</b></span></div>
+            </div>
+            <div class="nowprice"><div class="p mono">₱112</div><div class="s">paid at counter</div></div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:11px 16px 7px;flex:none">
+          <div class="chead"><div class="lbl">Up next</div><a class="link">Job board <svg class="ic"><use href="#i-right"/></svg></a></div>
+          <div class="qrow">
+            <span class="qnum a">#1043</span>
+            <div class="qmain"><div class="qname">Bautista, R. — Food Menu × 4</div><div class="qmeta">6 pp × 4 copies · A4 · Full colour · Duplex</div></div>
+            <span class="pill am">Next up</span>
+            <span class="qprice">₱192</span>
+          </div>
+          <div class="qrow">
+            <span class="qnum g">#1044</span>
+            <div class="qmain"><div class="qname">Lim, K. — SOC Report</div><div class="qmeta">60 pp · Legal (Long) · B&amp;W</div></div>
+            <span class="pill gy">Waiting</span>
+            <span class="qprice">₱240</span>
+          </div>
+        </div>
+
+        <div class="card recent">
+          <div class="chead"><div class="lbl">Recent jobs</div><a class="link">All jobs <svg class="ic"><use href="#i-right"/></svg></a></div>
+          <table>
+            <thead><tr><th style="width:52px">Job</th><th>Customer / file</th><th>Pages &amp; paper</th><th>Mode</th><th class="r">Total</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="jt">#1042</td><td class="b">Reyes, J. — Thesis Ch 1–3</td><td class="mut">24 pp · A4 · Duplex</td><td>Small colour → B&amp;W</td><td class="r b mono">₱112</td><td><span class="pill cy">Printing</span></td></tr>
+              <tr><td class="jt">#1041</td><td class="b">Dela Cruz, A. — Resume + cover letter</td><td class="mut">3 pp · A4</td><td>B&amp;W</td><td class="r b mono">₱9</td><td><span class="pill gr">Ready</span></td></tr>
+              <tr><td class="jt">#1040</td><td class="b">Santos, M. — Barangay clearance × 3</td><td class="mut">3 pp · Legal</td><td>Full colour</td><td class="r b mono">₱30</td><td><span class="pill gy">Claimed</span></td></tr>
+              <tr><td class="jt">#1039</td><td class="b">Davao Hardware — Delivery receipts × 50</td><td class="mut">100 pp · Legal</td><td>B&amp;W</td><td class="r b mono">₱400</td><td><span class="pill gy">Claimed</span></td></tr>
+              <tr><td class="jt">#1038</td><td class="b">Lim, K. — Food menu × 4</td><td class="mut">24 pp · A4 · Duplex</td><td>Full colour</td><td class="r b mono">₱192</td><td><span class="pill gr">Ready</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card drop">
+          <div class="dic"><svg class="ic"><use href="#i-upload"/></svg></div>
+          <div style="flex:1"><b>Drop a file to price it</b><span>PDF · JPG · PNG · DOCX — or click to browse</span></div>
+          <button class="btn cy">New job</button>
+        </div>
+
+        <div class="card printer">
+          <div class="prow">
+            <div class="pname">Epson L3250</div>
+            <span class="pill gr">Ready</span>
+            <span class="pmeta" style="margin-left:auto">A4 ink-tank · USB</span>
+          </div>
+          <div class="pmeta">1,840 pages left across all inks · next job #1042</div>
+          <div class="inks">
+            <div class="ink"><span>BLACK</span><b>72%</b><div class="bar"><i style="width:72%;background:#e2e8f0"></i></div></div>
+            <div class="ink"><span>CYAN</span><b>64%</b><div class="bar"><i style="width:64%;background:#22d3ee"></i></div></div>
+            <div class="ink"><span>MAGENTA</span><b>58%</b><div class="bar"><i style="width:58%;background:#f472b6"></i></div></div>
+            <div class="ink"><span>YELLOW</span><b>70%</b><div class="bar"><i style="width:70%;background:#fbbf24"></i></div></div>
+          </div>
+        </div>
+
+        <div class="card mix">
+          <div class="chead" style="margin-bottom:0"><div class="lbl">Today's colour mix</div><span style="font-size:11.5px;color:var(--muted)">412 pages</span></div>
+          <div class="mixbar"><i style="width:65%;background:#94a3b8"></i><i style="width:13%;background:#fbbf24"></i><i style="width:22%;background:linear-gradient(90deg,#2563eb,#22d3ee)"></i></div>
+          <div class="mrow"><span class="sw" style="background:#94a3b8"></span>B&amp;W pages<span class="pct">65%</span><span class="n">268</span></div>
+          <div class="mrow"><span class="sw" style="background:#fbbf24"></span>Small colour<span class="pct">13%</span><span class="n">52</span></div>
+          <div class="mrow"><span class="sw" style="background:#22d3ee"></span>Full colour<span class="pct">22%</span><span class="n">92</span></div>
+          <div class="ratebox">
+            <svg class="ic" style="width:15px;height:15px;color:var(--muted)"><use href="#i-tag"/></svg>
+            <div style="flex:1"><b>A4</b> ₱3 / ₱8 · <b>Legal</b> ₱4 / ₱10 · <b>A3</b> ₱6 / ₱15</div>
+            <a class="link">Edit</a>
+          </div>
+          <div class="ratebox" style="margin-top:8px">
+            <svg class="ic" style="width:15px;height:15px;color:var(--amber)"><use href="#i-alert"/></svg>
+            <div style="flex:1">Small-colour check today: <b>9 jobs asked</b> → 6 printed B&amp;W, 3 colour</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ SCREEN 2 · NEW JOB ============================ -->
+<section class="screen" id="screen-new-job">
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg class="ic"><use href="#i-print"/></svg></div>
+      <div><div class="bname">Ctrl+Print</div><div class="bsub">Reyes Print &amp; Copy</div></div>
+    </div>
+    <nav class="tabs">
+      <div class="tab"><svg class="ic"><use href="#i-grid"/></svg>Today</div>
+      <div class="tab active"><svg class="ic"><use href="#i-plus"/></svg>New job</div>
+      <div class="tab"><svg class="ic"><use href="#i-list"/></svg>Queue <span class="b">3</span></div>
+      <div class="tab"><svg class="ic"><use href="#i-tag"/></svg>Rate card</div>
+      <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg>Settings</div>
+    </nav>
+    <div class="sp"></div>
+    <div class="tmeta">Fri, 25 Dec 2026 · 7:42 PM</div>
+    <div class="userchip"><div class="avatar">AN</div>Ana · Counter 1</div>
+  </header>
+
+  <div class="body">
+    <div class="jhead">
+      <div class="back"><svg class="ic"><use href="#i-left"/></svg></div>
+      <h2>New job</h2>
+      <span class="crumbs">#1042 · draft</span>
+      <div class="sp"></div>
+      <span style="font-size:12px;color:var(--muted)">Auto-saved 7:42 PM</span>
+      <button class="btn">Cancel</button>
+    </div>
+
+    <div class="jgrid">
+      <div class="jcol">
+        <div class="card filecard">
+          <div class="fhead">
+            <div class="pdfic">PDF</div>
+            <div style="flex:1;min-width:0">
+              <div class="fname">Reyes_Thesis_Ch1-3.pdf</div>
+              <div class="fmeta">24 pages · A4 (Short) · 6.4 MB · detected in 1.2 s</div>
+            </div>
+            <div class="iconbtn"><svg class="ic"><use href="#i-trash"/></svg></div>
+          </div>
+          <div class="fbadges">
+            <span class="pill gy">18 B&amp;W pages</span>
+            <span class="pill am">3 small colour</span>
+            <span class="pill cy">3 full colour</span>
+            <span class="sp" style="flex:1"></span>
+            <span style="font-size:12px;color:var(--muted)">Customer: <b style="color:var(--ink)">Reyes, J.</b></span>
+          </div>
+          <div class="divider"></div>
+          <div class="pghead"><b>Pages</b><span>12 of 24 shown · expand all</span></div>
+          <div class="thumbs">
+            <div class="tile"><div class="paper"><div class="head"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#94a3b8"></span><b>p1</b> B&amp;W</div></div>
+            <div class="tile"><div class="paper"><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#94a3b8"></span><b>p2</b> B&amp;W</div></div>
+            <div class="tile"><div class="paper"><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#94a3b8"></span><b>p3</b> B&amp;W</div></div>
+            <div class="tile"><div class="paper"><div class="ln md"></div><div class="im" style="height:36px"></div><div class="ln"></div><div class="ln md"></div><div class="ln sh"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#22d3ee"></span><b>p4</b> Colour 34%</div></div>
+            <div class="tile sel"><div class="paper"><div class="logo"></div><div class="head" style="width:50%"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#fbbf24"></span><b>p5</b> Small 1.4%</div></div>
+            <div class="tile"><div class="paper"><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#94a3b8"></span><b>p6</b> B&amp;W</div></div>
+            <div class="tile"><div class="paper"><div class="ln md"></div><div class="im" style="height:28px"></div><div class="ln"></div><div class="ln md"></div><div class="ln sh"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#22d3ee"></span><b>p8</b> Colour 18%</div></div>
+            <div class="tile sel"><div class="paper"><div class="ln md"></div><div class="ln" style="width:100%;height:8px;background:#fca5a5;border-radius:2px"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln sh"></div></div><div class="tlab"><span class="tdot" style="background:#fbbf24"></span><b>p9</b> Small 0.9%</div></div>
+            <div class="tile"><div class="paper"><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#94a3b8"></span><b>p10</b> B&amp;W</div></div>
+            <div class="tile"><div class="paper"><div class="ln sh"></div><div class="im" style="height:32px"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#22d3ee"></span><b>p11</b> Colour 22%</div></div>
+            <div class="tile"><div class="paper"><div class="head" style="width:55%"></div><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln sh"></div><div class="ln md"></div><div class="ln"></div></div><div class="tlab"><span class="tdot" style="background:#94a3b8"></span><b>p12</b> B&amp;W</div></div>
+            <div class="tile sel"><div class="paper"><div class="ln md"></div><div class="ln"></div><div class="ln md"></div><div class="ln"></div><div class="ln sh"></div><div class="stamp"></div><div class="ln md"></div></div><div class="tlab"><span class="tdot" style="background:#fbbf24"></span><b>p17</b> Small 2.1%</div></div>
+          </div>
+          <div class="addfile"><svg class="ic" style="width:16px;height:16px"><use href="#i-plus"/></svg>Add another file — PDF, JPG, PNG or DOCX</div>
+        </div>
+      </div>
+
+      <div class="jcol">
+        <div class="card pane">
+          <div class="chead" style="margin-bottom:4px"><div class="lbl">Print settings</div><span style="font-size:11.5px;color:var(--muted)">A4 rate card</span></div>
+          <div class="setrow">
+            <div><div class="setlab">Copies</div><div class="sethint">Same file, same settings</div></div>
+            <div class="stepper"><button>−</button><span>1</span><button>+</button></div>
+          </div>
+          <div class="setrow">
+            <div><div class="setlab">Duplex</div><div class="sethint">Print both sides · 12 sheets</div></div>
+            <div class="toggle on"></div>
+          </div>
+          <div class="setrow">
+            <div><div class="setlab">Paper size</div><div class="sethint">Detected from PDF</div></div>
+            <div class="seg"><b class="on">Auto · A4</b><b>Legal</b><b>A3</b></div>
+          </div>
+          <div class="setrow">
+            <div><div class="setlab">Print mode</div><div class="sethint">Auto asks on small-colour pages</div></div>
+            <div class="seg"><b class="on">Auto</b><b>B&amp;W</b><b>Colour</b></div>
+          </div>
+          <div class="setrow" style="align-items:flex-start;flex-direction:column;gap:6px">
+            <div class="setlab">Add-ons</div>
+            <div class="addons">
+              <span class="addon on"><svg class="ic" style="width:13px;height:13px"><use href="#i-check"/></svg>Binding ₱25</span>
+              <span class="addon">Lamination ₱20</span>
+              <span class="addon">Rush +20%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ask">
+          <div class="askhead">
+            <div class="aic"><svg class="ic" style="width:18px;height:18px"><use href="#i-alert"/></svg></div>
+            <div><b>3 pages have small colour</b><span>Print them in B&amp;W or Colour? The customer chooses.</span></div>
+          </div>
+          <div class="asklist"><span>p5 · logo 1.4%</span><span>p9 · header 0.9%</span><span>p17 · stamp 2.1%</span></div>
+          <div class="opt bw on">
+            <div class="oic"><svg class="ic" style="width:17px;height:17px"><use href="#i-drop"/></svg></div>
+            <div class="ot"><b>Print as B&amp;W <span class="save">Save ₱15</span></b><span>21 B&amp;W sides + 3 full-colour sides</span></div>
+            <div class="op">₱112</div>
+          </div>
+          <div class="opt clr">
+            <div class="oic"><svg class="ic" style="width:17px;height:17px"><use href="#i-drop"/></svg></div>
+            <div class="ot"><b>Print as Colour</b><span>18 B&amp;W sides + 6 colour sides</span></div>
+            <div class="op">₱127</div>
+          </div>
+          <div class="review">
+            <span>21 B&amp;W × ₱3 + 3 colour × ₱8 + Binding ₱25</span>
+            <a>Review the 3 pages →</a>
+          </div>
+          <div class="note">
+            <svg class="ic"><use href="#i-check"/></svg>
+            B&amp;W choice also switches the printer to grayscale — the ticket and the output always agree.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="totalbar">
+      <div class="tl">
+        <div class="t1">TOTAL · Reyes, J. · 24 pages · A4 · Duplex · 1 copy</div>
+        <div class="t2">21 B&amp;W sides × ₱3.00 + 3 colour sides × ₱8.00 + Binding ₱25.00 · customer chose B&amp;W for small-colour pages</div>
+      </div>
+      <div class="amt">₱112</div>
+      <button class="btn cy go">Save &amp; queue job <svg class="ic"><use href="#i-right"/></svg></button>
+    </div>
+  </div>
+</section>
+</body>
+</html>
